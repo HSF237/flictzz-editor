@@ -50,3 +50,7 @@ Test media was generated locally. Electron ran in a virtual display with softwar
 - The timing test uses a pulse train, not a music library. Variable tempos, pitch quality and drop selection still need listening tests. The flow cache uses proxy-size midpoints. Large speed changes can be slow or produce artifacts. Cut to beat uses imported visual items in bin order. Animation covers continuous clip and processing channels, not switches.
 
 Milestones 4–7 follow. The public GitHub repository is HSF237/flictzz-editor. Local fixtures, models and user media are excluded.
+
+## Browser review
+
+The image-only Vite build exercised the shared UI, canvas, playback, split, undo, presets and PNG output in isolated Chromium without the desktop preload. The test intercepted the download link and checked its PNG payload. Native desktop services stay local.

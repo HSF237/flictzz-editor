@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build && node bundle.mjs",
     "start": "npm run build && electron .",
     "test": "node --import tsx --test test/*.test.ts",
-    "test:desktop": "node test/run.mjs"
+    "test:desktop": "node test/run.mjs",
+    "build:review": "vite build --mode review"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",

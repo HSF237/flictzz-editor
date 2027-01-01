@@ -25,3 +25,7 @@ Use Node 24. Run `npm ci`, then `npm start`. A local graphical session supportin
 Run `npm test` for command, project, media and proxy tests. After building, run `npm run test:desktop` for generated-fixture tests in a graphical session. These use disposable app profiles under work/, intercept native file pickers and automate the actual Electron window. The timing test deliberately terminates its own Electron process. Never point RUN at a real directory. Review test screenshots in each work subdirectory.
 
 See PLAN.md, STATUS.md, DECISIONS.md and LICENSES.md for scope, measurements, tradeoffs and dependencies.
+
+## Browser preview
+
+Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This image-only preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Import images, edit the clips, preview motion and download individual PNG frames. Edits last until reload. Use desktop for project files, codecs, audio, MCP and video export.

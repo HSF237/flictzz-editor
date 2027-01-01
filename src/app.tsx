@@ -68,6 +68,7 @@ import { Player, type Mode } from './player'
 import { Field } from './field'
 import { Timeline } from './timeline'
 import './app.css'
+const review = import.meta.env.MODE === 'review'
 const api = window.studio
 function Btn({
   label,
@@ -104,7 +105,7 @@ const sizes = [
 const rateText = (r: Rate) => String(+fps(r).toFixed(3))
 function App({ initial }: { initial: State }) {
   const [s, setState] = useState(initial),
-    [ids, select] = useState<string[]>([]),
+    [ids, select] = useState<string[]>(review ? [initial.p.clips[0].id] : []),
     [f, setF] = useState(0),
     [playing, setPlaying] = useState(false)
   const [mode, setMode] = useState<Mode>('half'),
@@ -232,12 +233,12 @@ function App({ initial }: { initial: State }) {
     edit({ op: 'track', value: { id: uid(), name: 'Video ' + n, muted: false, locked: false } })
   }
   const commands: [string, string, () => void][] = [
-    ['New project', 'Ctrl+N', () => call({ type: 'new' })],
+    [review ? 'Reset sample' : 'New project', 'Ctrl+N', () => call({ type: 'new' })],
     ['Open project', 'Ctrl+O', () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
     ['Save as', 'Ctrl+Shift+S', () => call({ type: 'saveAs' })],
-    ['Import media', 'Ctrl+I', () => call({ type: 'import' })],
-    ['Export H.264', 'Ctrl+E', () => call({ type: 'export' })],
+    [review ? 'Import images' : 'Import media', 'Ctrl+I', () => call({ type: 'import' })],
+    [review ? 'Save frame' : 'Export H.264', 'Ctrl+E', () => call({ type: 'export' })],
     ['Undo', 'Ctrl+Z', () => call({ type: 'undo', revision })],
     ['Redo', 'Ctrl+Shift+Z', () => call({ type: 'redo', revision })],
     ['Play / pause', 'Space', play],
@@ -277,6 +278,14 @@ function App({ initial }: { initial: State }) {
       () => seek(m.frame),
     ]),
   ]
+  if (review)
+    for (let i = commands.length - 1; i >= 0; i--)
+      if (
+        ['Open project', 'Connect an AI', 'Background jobs', 'Save project', 'Save as'].includes(
+          commands[i][0],
+        )
+      )
+        commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -345,15 +354,19 @@ function App({ initial }: { initial: State }) {
           FLICTZZ
         </div>
         <i />
-        <Btn label="New project" on={() => call({ type: 'new' })}>
+        <Btn label={review ? 'Reset sample' : 'New project'} on={() => call({ type: 'new' })}>
           <FilePlus2 />
         </Btn>
-        <Btn label="Open project" on={() => call({ type: 'open' })}>
-          <FolderOpen />
-        </Btn>
-        <Btn label="Save project" on={() => call({ type: 'save' })}>
-          <Save />
-        </Btn>
+        {!review && (
+          <>
+            <Btn label="Open project" on={() => call({ type: 'open' })}>
+              <FolderOpen />
+            </Btn>
+            <Btn label="Save project" on={() => call({ type: 'save' })}>
+              <Save />
+            </Btn>
+          </>
+        )}
         <i />
         <Btn label="Undo" disabled={!s.undo} on={() => call({ type: 'undo', revision })}>
           <Undo2 />
@@ -378,21 +391,35 @@ function App({ initial }: { initial: State }) {
           <Search />
           Ctrl K
         </Btn>
-        <Btn label="Connect an AI" on={() => setModal('Connect an AI')}>
-          <Keys />
-          AI
-        </Btn>
+        {!review && (
+          <>
+            <Btn label="Connect an AI" on={() => setModal('Connect an AI')}>
+              <Keys />
+              AI
+            </Btn>
+          </>
+        )}
+        {review && (
+          <a
+            className="sourceLink"
+            href="https://github.com/HSF237/flictzz-editor"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Desktop source ↗
+          </a>
+        )}
         <Btn label="History" on={() => setModal('History')}>
           <History />
         </Btn>
         <Btn
-          label="Export"
+          label={review ? 'Save frame' : 'Export'}
           styleName="primary"
           disabled={!total || blocked}
           on={() => call({ type: 'export' })}
         >
           <ArrowUpRight />
-          Export
+          {review ? 'Save frame' : 'Export'}
         </Btn>
       </header>
       <section className="workspace">
@@ -416,7 +443,7 @@ function App({ initial }: { initial: State }) {
               />
             </label>
             <Btn
-              label="Import media"
+              label={review ? 'Import images' : 'Import media'}
               on={() => call({ type: 'import' })}
               disabled={busy}
               styleName="outline"
@@ -838,31 +865,37 @@ function App({ initial }: { initial: State }) {
         />
       </section>
       <footer>
-        <button onClick={() => setModal('System')}>
+        <button onClick={() => setModal(review ? 'Browser preview' : 'System')}>
           <span className="dot" />
           {rateText(p.rate)} fps ·{' '}
           {quality === 'full' ? 'Full resolution' : quality === 'half' ? '½ Proxy' : '¼ Proxy'}
         </button>
         <span>
-          {s.recovered
-            ? 'Recovered session · Save to keep changes'
-            : s.dirty
-              ? 'Recovery copy saved'
-              : s.file
-                ? 'Saved'
-                : 'Ready'}
+          {review
+            ? 'Browser preview · Sample & images only · Changes last until reload'
+            : s.recovered
+              ? 'Recovered session · Save to keep changes'
+              : s.dirty
+                ? 'Recovery copy saved'
+                : s.file
+                  ? 'Saved'
+                  : 'Ready'}
         </span>
         <div className="grow" />
         <span>Revision {revision}</span>
-        <button onClick={() => setModal('Jobs')}>
-          <HardDrive />
-          {job
-            ? job.name + ' · ' + Math.floor(job.progress * 100) + '%'
-            : s.jobs.some((j) => j.status === 'failed')
-              ? 'Job failed · Review'
-              : 'Jobs'}
-          <ChevronRight />
-        </button>
+        {!review && (
+          <>
+            <button onClick={() => setModal('Jobs')}>
+              <HardDrive />
+              {job
+                ? job.name + ' · ' + Math.floor(job.progress * 100) + '%'
+                : s.jobs.some((j) => j.status === 'failed')
+                  ? 'Job failed · Review'
+                  : 'Jobs'}
+              <ChevronRight />
+            </button>
+          </>
+        )}
       </footer>
       {modal && (
         <div
@@ -1049,6 +1082,13 @@ function App({ initial }: { initial: State }) {
                   </div>
                   <p>WebGL2 compositor · H.264 software export</p>
                 </>
+              )}
+              {modal === 'Browser preview' && (
+                <p>
+                  Try the timeline, transform controls, motion graph and still export here. Use the
+                  Windows desktop build for video, audio, MCP and project files. No uploads. Reloading
+                  clears edits.
+                </p>
               )}
               {modal === 'Layout saved' && <p>Panel sizes will be restored at launch.</p>}
             </div>
