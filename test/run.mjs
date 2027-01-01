@@ -1,0 +1,11 @@
+import { execFileSync } from 'node:child_process'
+for (const [suite, folder] of [
+  ['ui', 'desktop'],
+  ['interactions', 'interactions'],
+  ['timing', 'timing'],
+]) {
+  execFileSync(process.execPath, ['--import', 'tsx', 'test/' + suite + '.mjs'], {
+    stdio: 'inherit',
+    env: { ...process.env, RUN: folder },
+  })
+}

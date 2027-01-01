@@ -1,0 +1,23 @@
+# Flictzz Editor
+
+A local Windows desktop editor built with Electron, strict TypeScript, React and Vite. This development build covers the foundation milestone. Check STATUS.md before using it for a project.
+
+## Quick start
+
+1. Extract the complete archive into a writable folder. Install Node.js 24 x64 with npm. On Windows, double-click **Start-Flictzz.cmd**. On first run npm downloads dependencies, including the platform binaries for Electron, FFmpeg and ffprobe. The editor processes footage locally.
+2. Name the project, select square, portrait or landscape, and choose the frame rate **before importing**. Press Ctrl+Shift+S to save the .flz beside the footage. Keep both on the same drive.
+3. Press Ctrl+I. Watch Jobs for proxy progress. Double-click a thumbnail to append or drag onto a track. Later video tracks composite above earlier ones. Eye toggles both picture and sound. Use the lock to protect a track.
+4. Drag the ruler to scrub, or enter a frame number. Space plays and pauses. Left and Right step one frame. Use **Full still** for original-resolution inspection. Playback uses proxies and follows the audio clock.
+5. Select a clip, hold Shift to add more, drag to move and pull an edge to trim. S splits, M marks, N toggles snapping, Alt temporarily bypasses snapping, Shift+Delete closes a gap on the affected track. Ctrl+Z undoes. Ctrl+Shift+Z redoes.
+6. Change position, scale, angle, opacity, gain or timing in Properties. Enter maths such as 100/2, drag a value, or double-click to reset. Press Ctrl+K to find actions and save panel sizes.
+7. Ctrl+S saves. Ctrl+E exports an H.264 MP4 from a snapshot, with AAC if a clip has sound. Watch Jobs for results. Restart after an interruption to resume. Keep the original files unchanged. If a file moves, click Relink in the media bin. Ctrl+H opens recovery versions.
+
+## Run from source
+
+Use Node 24. Run `npm ci`, then `npm start`. A local graphical session supporting WebGL2 is required. Build with `npm run build`. The Electron bundle expects separate platform binaries in node_modules. No external server or account is needed.
+
+## Verification
+
+Run `npm test` for command, project, media and proxy tests. After building, run `npm run test:desktop` for generated-fixture tests in a graphical session. These use disposable app profiles under work/, intercept native file pickers and automate the actual Electron window. The timing test deliberately terminates its own Electron process. Never point RUN at a real directory. Review test screenshots in each work subdirectory.
+
+See PLAN.md, STATUS.md, DECISIONS.md and LICENSES.md for scope, measurements, tradeoffs and dependencies.

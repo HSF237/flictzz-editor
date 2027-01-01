@@ -1,0 +1,10 @@
+import { build } from 'esbuild'
+await build({
+  entryPoints: ['src/main.ts', 'src/preload.ts', 'src/io.ts'],
+  platform: 'node',
+  target: 'node22',
+  bundle: true,
+  external: ['electron', 'ffmpeg-static', '@ffprobe-installer/ffprobe'],
+  outdir: 'build',
+  outExtension: { '.js': '.cjs' },
+})

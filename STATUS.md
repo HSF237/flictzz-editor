@@ -1,0 +1,38 @@
+# Flictzz Editor status
+
+## Milestone 1 · Foundation
+
+Implemented in the source tree. Linux desktop build and tests pass. Windows hardware acceptance is still open.
+
+- Strict TypeScript, Electron, React, Vite, WebGL2 and separate FFmpeg/ffprobe programs. Media inspection, proxy generation, audio mixing, decoding and export use background workers. The same compositor runs preview and export.
+- Version 1 .flz files, relative paths, relink, recovery journal and 30-second autosave with 20 retained versions. Atomic batches, revision checks, shared history, undo and redo.
+- Canvas timeline with add, move, trim, split, select, remove, ripple delete, markers, snap and track locks. Transform, volume, replacement and timing fields. Audio-clock playback, full still and two proxy sizes.
+- H.264 MP4 snapshots with incremental 120-frame checkpoints, AAC for clips with sound, and a frame count check. Jobs show progress and support cancellation and retry.
+
+### Verification on the Linux workspace
+
+Test media was generated locally. Electron ran in a virtual display with software WebGL2. The native file picker was replaced by an automated path selection in the tests.
+
+| Check | Observed result |
+| --- | --- |
+| Strict build and five automated unit/media checks | Passed |
+| 200 randomized property edits followed by 200 undos and redos | Original project and edited project recovered exactly |
+| Rotated, odd-size, silent VFR video, image and mono audio | Imported. Interrupted proxy reused its completed piece |
+| 50 independent imports including 3840 × 2160 | Passed. Node test process RSS increased 2.0 MiB in the latest run. This is a bounded check, not a leak proof |
+| 1080 × 1080 full preview against decoded MP4 | SSIM 0.983207 at frame 1. 60 frames in file |
+| First white frame at 24000/1001, 25, 30 and 60 fps | Exactly 1348 in four decoded 128 × 72 fixtures. The 60 fps fixture used variable input timestamps |
+| SIGKILL while exporting and automatic restart | Reopened Electron and resumed the 60 fps export. 2232 frames, 37.200 s audio and video. Test pulse at sample 1780000 had zero samples of offset |
+| Desktop interaction | Tested mouse drag, trim, move, split, undo, maths, playback, save, reopen, missing-file relink, layouts, history, job list, system and command search. Reviewed screenshots |
+
+### Known limits
+
+- No target Windows PC, real phone footage or GT 710 benchmark. The app probes CPU, RAM, CUDA, hardware H.264 and WebGPU at launch. It exports with libx264. Target frame rate, total memory and latency remain unverified.
+- Twelve isolated half-proxy seeks on the software renderer took 72–1144 ms from request through WebGL presentation (median 273 ms, 320 × 180 source on a 1920 × 1080 canvas). The 100 ms target was missed here.
+- The timing tests use small generated clips. Fidelity was measured on one full-size frame. The proxy read microbenchmark excludes IPC, decoding and drawing. Long runs and unusual codecs still need testing.
+- Proxies are lossless PNG sequences and can consume considerable disk space. Rebuilding later pieces re-decodes earlier timestamps. Full still seeks are slower than proxy seeks. Keep all inputs unchanged during an export. No proxy cache eviction UI yet.
+- Project paths require media on the same drive. Rate locks after import. The timeline has basic cross-media tracks. Advanced edit modes, nesting, custom shortcuts, text and effects are pending. CTRL+K lists current actions.
+- Development source distribution only. No Windows installer or signing test.
+
+## Next
+
+Milestone 2 is MCP. Milestones 3–7 cover animation and audio, looks, cutouts and tracking, reference mode and finish.

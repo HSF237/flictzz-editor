@@ -1,0 +1,49 @@
+import type { Clip, Media, Project, Rate, Command } from './model'
+export type Asset = { info: Media; file: string; key: string; rate: Rate }
+export type Snapshot = { p: Project; assets: Record<string, Asset> }
+export type Layer = { clip: Clip; w: number; h: number; encoded: boolean; bytes: Uint8Array }
+export type Picture = { ratio: number; width: number; height: number; layers: Layer[] }
+export type Job = {
+  id: string
+  name: string
+  progress: number
+  status: 'queued' | 'running' | 'failed' | 'done' | 'canceled'
+  error?: string
+  eta?: number
+}
+export type Task =
+  { kind: 'proxy'; asset: Asset } | { kind: 'export'; snap: Snapshot; dest: string; overwrite: boolean }
+export type Caps = { cpu: string; ram: number; cuda: boolean; encoder: string }
+export type State = {
+  p: Project
+  revision: number
+  undo: boolean
+  redo: boolean
+  history: { actor: string; label: string; revision: number }[]
+  file: string
+  dirty: boolean
+  recovered: boolean
+  missing: string[]
+  jobs: Job[]
+  ready: string[]
+  thumbs: Record<string, string>
+  caps?: Caps
+  versions: string[]
+}
+export type Request =
+  | { type: 'edit'; commands: Command[]; revision: number }
+  | { type: 'undo' | 'redo'; revision: number; session?: boolean }
+  | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
+  | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
+export interface Bridge {
+  call: (req: Request) => Promise<State>
+  listen: (fn: (s: State) => void) => void
+  view: (rev: number, f: number, mode: 'half' | 'quarter' | 'full') => Promise<Picture>
+  mix: (rev: number, f: number, count: number) => Promise<Float32Array>
+  render: (fn: (pic: Picture) => Promise<Uint8Array>) => void
+}
+declare global {
+  interface Window {
+    studio: Bridge
+  }
+}
