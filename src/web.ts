@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { command } from './model'
 import { Editor, fresh, layers, place, samples, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
@@ -220,7 +222,8 @@ p.grid = {
   drop: 120,
   hits: [120, 360],
 }
-let editor = new Editor(p)
+const editor = new Editor(p)
+let refresh: (s: State) => void = () => {}
 const state = (): State => ({
   p: editor.project,
   revision: editor.revision,
@@ -266,6 +269,14 @@ async function imported() {
   }
 }
 function read(c: Clip) {
+  if (c.title)
+    return {
+      clip: c,
+      w: editor.project.width,
+      h: editor.project.height,
+      encoded: false,
+      bytes: new Uint8Array(),
+    }
   const img = images.get(c.media)!
   return {
     clip: c,
@@ -304,7 +315,9 @@ const bridge: Bridge = {
     }
     return state()
   },
-  listen() {},
+  listen(fn) {
+    refresh = fn
+  },
   render() {},
   async view(rev, f, mode) {
     editor.guard(rev)
@@ -327,3 +340,101 @@ const bridge: Bridge = {
 }
 window.studio = bridge
 document.documentElement.classList.add('review')
+bridge.pair = async (raw, failed) => {
+  const { agent, token, port } = z
+    .strictObject({
+      agent: z.enum(['Claude', 'Antigravity', 'Codex']),
+      port: z.int().min(1024).max(65535),
+      token: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .parse(raw)
+  bridge.agent?.stop()
+  const abort = new AbortController()
+  const connection = {
+    name: agent,
+    edit: false,
+    stop() {
+      abort.abort()
+      delete bridge.agent
+    },
+  }
+  const poll = async (result: object = {}) => {
+    const res = await fetch('http://127.0.0.1:' + port + '/review', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(result),
+      signal: abort.signal,
+      redirect: 'error',
+      credentials: 'omit',
+    })
+    if (!res.ok) throw Error()
+    const r = await res.json()
+    if (r.agent !== agent || abort.signal.aborted) throw Error()
+    return r
+  }
+  const first = await poll()
+  bridge.agent = connection
+  async function loop() {
+    let r = first
+    while (!abort.signal.aborted) {
+      const task = r.task
+      let reply = {}
+      if (task) {
+        try {
+          const { op, args, id } = task
+          if (op === 'project_get') {
+            const p = editor.project
+            reply = {
+              id,
+              result: {
+                revision: editor.revision,
+                project: {
+                  ...p,
+                  clips: p.clips.map(({ lut, title, ...x }) => ({
+                    ...x,
+                    title: title ? { ...title, fontData: undefined } : undefined,
+                  })),
+                  media: p.media.map(({ path, ...m }) => m),
+                },
+              },
+            }
+          } else if (op === 'timeline_edit') {
+            const data = z
+              .strictObject({
+                commands: z.array(command).min(1).max(100),
+                revision: z.int().nonnegative(),
+                dry_run: z.boolean(),
+              })
+              .parse(args)
+            if (!data.dry_run && !connection.edit)
+              throw Error('Suggest only. Choose Can edit in the preview.')
+            if (
+              data.commands.some((c) => ['import', 'relink', 'dropTrack', 'track'].includes(c.op)) ||
+              JSON.stringify(data.commands).includes('"fontData"')
+            )
+              throw Error('Use existing assets and editable tracks. Import fonts manually.')
+            editor.edit(data.commands, data.revision, agent, r.session, data.dry_run)
+            if (!data.dry_run) refresh(state())
+            reply = {
+              id,
+              result: {
+                revision: editor.revision,
+                dry_run: data.dry_run,
+                commands: data.commands.length,
+              },
+            }
+          } else throw Error('Unknown operation.')
+        } catch (e) {
+          reply = { id: task.id, error: String(e).slice(0, 400) }
+        }
+      } else await new Promise((ok) => setTimeout(ok, 450))
+      if (!abort.signal.aborted) r = await poll(reply)
+    }
+  }
+  void loop().catch(() => {
+    if (!abort.signal.aborted) {
+      connection.stop()
+      failed('Local agent disconnected.')
+    }
+  })
+}

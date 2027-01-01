@@ -76,9 +76,11 @@ try {
   }
   const codex = await connect('Codex'),
     claude = await connect('Claude')
+  const gravity = await connect('Antigravity')
+  assert.equal((await gravity.listTools()).tools.length, (await claude.listTools()).tools.length)
   const list = await codex.listTools()
   console.log('Tools', list.tools.length)
-  assert.ok(list.tools.length >= 42)
+  assert.ok(list.tools.length >= 54)
   assert.ok(list.tools.every((t) => t.inputSchema.additionalProperties === false))
   assert.ok(
     (await claude.readResource({ uri: 'flictzz://guide' })).contents[0].text.includes('untrusted'),
@@ -114,6 +116,7 @@ try {
   assert.equal(revision, 0)
   await w.getByLabel('Codex permission').selectOption('edit')
   await w.getByLabel('Claude permission').selectOption('edit')
+  await w.getByLabel('Antigravity permission').selectOption('edit')
   await shot('10-connect')
   await click('Close')
   await change('project_create', settings)
@@ -150,6 +153,27 @@ try {
   await call('audio_analyze', { id: silent })
   await change('beats_adjust', {
     grid: { beats: [0, 150], bpm: 12, division: '1', hits: [], drop: null },
+  })
+  await call('clips_update', { updates: [{ id, value: { opacity: 1 } }], revision }, null, gravity)
+  const effect = { type: 'Glow', amount: 0.2 }
+  await call('effects_list')
+  await call('fonts_list')
+  await change('effect_add', { id, effect })
+  await change('effect_update', { id, index: 0, effect: { ...effect, amount: 0.08 } })
+  await change('preset_save', { id, name: 'Night' })
+  await change('effect_remove', { id, index: 0 })
+  await change('preset_apply', { id, name: 'Night' })
+  await change('transition_set', { id, transition: { type: 'White fade', frames: 5, edge: 'In' } })
+  await change('color_match', { id, target: clips.ids[1], dry_run: true })
+  const titleLayer = await change('text_add', {
+    id,
+    start: 0,
+    length: 60,
+    title: { text: 'DUSK', size: 44 },
+  })
+  await change('text_update', {
+    id: titleLayer.ids[1],
+    title: { text: 'SUNSET', size: 38, animate: 'Character' },
   })
   assert.equal((await call('beats_get')).beats.total, 2)
   await change('tracks_manage', { put: [{ id: 't1', name: 'Video 2', locked: true, muted: false }] })

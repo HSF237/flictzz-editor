@@ -43,6 +43,56 @@ try {
   )
   assert.equal(await w.locator('[role="alert"]').count(), 0)
   console.log('Preview, timeline, playback, split, undo, motion and PNG download passed.')
+  await w.getByText('Type & captions', { exact: true }).click()
+  await w.getByRole('button', { name: 'Add title layer' }).click()
+  await w.getByText('Type styles', { exact: true }).click()
+  await w.getByRole('button', { name: 'Circuit', exact: true }).click()
+  await w.getByLabel('Frame', { exact: true }).fill('90')
+  await w.keyboard.press('Enter')
+  await w.waitForSelector('canvas[data-frame="90"]')
+  assert.equal(await w.getByLabel('Font', { exact: true }).inputValue(), 'Orbitron')
+  await w.screenshot({ path: 'work/WebFonts.png' })
+  assert.equal(await w.locator('[role="alert"]').count(), 0)
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js')
+  const { readdir, mkdir } = await import('node:fs/promises')
+  const home = process.cwd() + '/work/review-agent-' + Date.now()
+  await mkdir(home)
+  const agent = new Client({ name: 'test', version: '1' })
+  try {
+    await agent.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ['review-agent.mjs', 'Claude'],
+        env: { ...process.env, HOME: home, USERPROFILE: home, FLICTZZ_TEST: '1' },
+      }),
+    )
+    await w.getByRole('button', { name: 'Connect an AI' }).click()
+    const file = (await readdir(home + '/.flictzz'))[0]
+    await w.getByLabel('Pair agent').setInputFiles(home + '/.flictzz/' + file)
+    await w.getByLabel('Review permission').waitFor()
+    const result = await agent.callTool({ name: 'project_get', arguments: {} })
+    assert.ok(!result.isError)
+    const { revision, project } = JSON.parse(result.content[0].text)
+    const args = {
+      revision,
+      dry_run: false,
+      commands: [{ op: 'update', id: project.clips[0].id, value: { x: 13 } }],
+    }
+    const edit = () => agent.callTool({ name: 'timeline_edit', arguments: args })
+    assert.ok((await edit()).isError)
+    await w.getByLabel('Review permission').selectOption('edit')
+    assert.ok(!(await edit()).isError)
+    assert.ok((await edit()).isError)
+    assert.equal(
+      await w.evaluate(async () => (await window.studio.call({ type: 'state' })).p.clips[0].x),
+      13,
+    )
+    await w.getByRole('button', { name: 'Disconnect' }).click()
+    console.log('Browser MCP pairing, grant, live edit and stale rejection passed')
+  } finally {
+    await agent.close()
+  }
 } finally {
   await b.close()
 }

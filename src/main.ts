@@ -1,3 +1,4 @@
+import { titles, timedWords } from './look'
 import { createTools, type Access } from './tools'
 import { startServer, clients } from './transport'
 import { writeFile } from 'node:fs/promises'
@@ -34,7 +35,11 @@ let caps: Caps | undefined,
   missing: string[] = [],
   thumbs: State['thumbs'] = {},
   versionsList: string[] = []
-const access: Access = { folders: [], edit: { Claude: false, Codex: false }, model: '' }
+const access: Access = {
+  folders: [],
+  edit: { Claude: false, Codex: false, Antigravity: false },
+  model: '',
+}
 let ai: Awaited<ReturnType<typeof startServer>> | undefined, tested: boolean | undefined
 let audio: State['audio'] = {}
 const jobs = new Map<string, Job>()
@@ -271,9 +276,47 @@ async function handle(req: Request) {
       tested = (await ai?.test()) ?? false
       return
     case 'disconnect':
-      access.edit = { Claude: false, Codex: false }
+      access.edit = { Claude: false, Codex: false, Antigravity: false }
       access.folders = []
       return
+    case 'speech': {
+      const a = assets[req.id]
+      if (!a?.info.audio || !access.model) throw Error('Choose audio and a local speech model first.')
+      await work('queue', {
+        kind: 'analysis',
+        action: 'transcribe',
+        asset: a,
+        model: access.model,
+        language: 'auto',
+      })
+      return
+    }
+    case 'applyCaptions': {
+      const clip = find(editor.project.clips, req.id)
+      if (
+        jobs.get(req.job)?.status !== 'done' ||
+        jobs.get(req.job)?.name !== 'transcribe · ' + assets[clip.media].info.name
+      )
+        throw Error('Transcribe this clip first.')
+      const result = await json(join(root, 'analysis', req.job + '.json'))
+      editor.edit(
+        titles(clip, timedWords(result.rows, clip), { size: Math.round(editor.project.height * 0.09) }),
+        req.revision,
+      )
+      break
+    }
+    case 'match': {
+      const [a, b] = [req.id, req.target].map((id) => find(editor.project.clips, id))
+      const balance = await work<[number, number, number]>(
+        'balance',
+        assets[a.media],
+        assets[b.media],
+        a.offset,
+        b.offset,
+      )
+      editor.edit([{ op: 'update', id: a.id, value: { balance } }], req.revision)
+      break
+    }
     case 'flow': {
       const a = assets[req.id]
       if (!a || a.info.kind !== 'video' || !ready.includes(req.id))

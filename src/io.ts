@@ -1,6 +1,6 @@
 import { envelope } from './sound'
 import { optical } from './flow'
-import { analyze, sheet, checkOutput } from './analysis'
+import { balance, analyze, sheet, checkOutput } from './analysis'
 import { parentPort, workerData } from 'node:worker_threads'
 import { join } from 'node:path'
 import { mkdir, readdir, rm } from 'node:fs/promises'
@@ -144,6 +144,9 @@ port.on('message', async ({ id, fn, args, bytes, error }) => {
         if (item) result = await queue(item.task, args[0])
         break
       }
+      case 'balance':
+        result = await balance(root, args[0], args[1], args[2], args[3])
+        break
       case 'envelope':
         result = await envelope(root, args[0])
         break

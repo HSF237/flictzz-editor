@@ -29,3 +29,9 @@ See PLAN.md, STATUS.md, DECISIONS.md and LICENSES.md for scope, measurements, tr
 ## Browser preview
 
 Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This image-only preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Import images, edit the clips, preview motion and download individual PNG frames. Edits last until reload. Use desktop for project files, codecs, audio, MCP and video export.
+
+## Titles and looks
+
+Select a clip and open **Type & captions → Add title layer**. Change the copy, select a font, choose Character, Word or Line, then select a movement. Duration and stagger are measured in frames. Keep connected scripts together with Word or Line. Open **Font studio** to draw letters, adjust weight with gap, round corners, slant and space the type. **Use typeface** embeds your font in the title. **Export OTF** saves it for other apps. The letters are a custom display alphabet with uppercase shapes, digits and four punctuation marks.
+
+In **Effects & colour**, build a stack from top to bottom. Set a key, move the playhead and adjust amount to animate. Save a stack in the project for other clips. Match colour uses a shot's first source frame. On desktop, choose a local GGML Whisper model and transcribe a clip. Place the words on a new track, then click a word to edit it. Check timing and spelling before export.

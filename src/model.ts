@@ -1,3 +1,4 @@
+import { lookProps, saved } from './look'
 import { motionProps, grid } from './motion'
 import { z } from 'zod'
 
@@ -27,6 +28,7 @@ export const media = z.strictObject({
 export const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.boolean() })
 export const props = z.strictObject({
   ...motionProps,
+  ...lookProps,
   start: frame,
   length: frame.min(1),
   offset: frame,
@@ -43,6 +45,7 @@ export const marker = z.strictObject({ id, frame, label: name })
 const schema = settings.extend({
   version: z.literal(1),
   grid: grid.optional(),
+  presets: z.array(saved).optional(),
   tracks: z.array(track).min(1),
   media: z.array(media),
   clips: z.array(clip),
@@ -53,6 +56,7 @@ export type Clip = z.infer<typeof clip>
 export type Media = z.infer<typeof media>
 export type Rate = Project['rate']
 export const command = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('preset'), value: saved }),
   z.strictObject({ op: z.literal('beats'), value: grid.nullable() }),
   z.strictObject({ op: z.literal('settings'), value: settings.partial() }),
   z.strictObject({ op: z.literal('import'), value: media }),
@@ -139,7 +143,7 @@ export function validate(raw: unknown) {
     find(p.tracks, c.track)
     if (c.keys?.source?.some((k) => !Number.isInteger(k.value) || k.value < 0 || k.value >= m.frames))
       throw Error('Source keyframes must be whole frames within the source.')
-    if (m.kind !== 'image' && !c.keys?.source?.length && c.offset + c.length > m.frames)
+    if (!c.title && m.kind !== 'image' && !c.keys?.source?.length && c.offset + c.length > m.frames)
       throw Error('Clip extends past its source. Shorten the clip.')
     if (c.start < (ends.get(c.track) ?? 0))
       throw Error('Clips overlap. Choose another track or an empty interval.')
@@ -153,6 +157,9 @@ function unlocked(p: Project, id: string) {
 }
 function apply(p: Project, a: Command) {
   switch (a.op) {
+    case 'preset':
+      p.presets = [...(p.presets ?? []).filter((x) => x.name !== a.value.name), a.value]
+      return
     case 'beats':
       p.grid = a.value ?? undefined
       return
@@ -224,7 +231,7 @@ function apply(p: Project, a: Command) {
       if (n <= 0 || n >= c.length) throw Error('Move the playhead inside the clip.')
       p.clips.push({
         ...c,
-        ...(c.keys ? { base: (c.base ?? 0) + n } : {}),
+        ...(c.keys || c.effects || c.title ? { base: (c.base ?? 0) + n } : {}),
         id: a.right,
         start: a.at,
         length: c.length - n,

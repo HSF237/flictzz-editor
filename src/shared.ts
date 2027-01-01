@@ -1,7 +1,14 @@
 import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
-export type Layer = { clip: Clip; w: number; h: number; encoded: boolean; bytes: Uint8Array }
+export type Layer = {
+  echo?: Uint8Array
+  clip: Clip
+  w: number
+  h: number
+  encoded: boolean
+  bytes: Uint8Array
+}
 export type Picture = { frame?: number; ratio: number; width: number; height: number; layers: Layer[] }
 export type Job = {
   id: string
@@ -48,21 +55,26 @@ export type State = {
     folders: string[]
     codex: string
     model: string
-    edit: { Claude: boolean; Codex: boolean }
+    edit: { Claude: boolean; Codex: boolean; Antigravity: boolean }
     tested?: boolean
     connected: string[]
   }
 }
 export type Request =
   | { type: 'approve' | 'testAI' | 'model' | 'disconnect' }
-  | { type: 'permit'; agent: 'Codex' | 'Claude'; edit: boolean }
+  | { type: 'permit'; agent: 'Codex' | 'Claude' | 'Antigravity'; edit: boolean }
   | { type: 'revoke'; path: string }
+  | { type: 'speech'; id: string }
+  | { type: 'applyCaptions'; id: string; job: string; revision: number }
+  | { type: 'match'; id: string; target: string; revision: number }
   | { type: 'flow'; id: string }
   | { type: 'edit'; commands: Command[]; revision: number }
   | { type: 'undo' | 'redo'; revision: number; session?: boolean }
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
+  agent?: { name: string; edit: boolean; stop: () => void }
+  pair?: (settings: unknown, failed: (s: string) => void) => Promise<void>
   call: (req: Request) => Promise<State>
   listen: (fn: (s: State) => void) => void
   view: (rev: number, f: number, mode: 'half' | 'quarter' | 'full') => Promise<Picture>

@@ -4,7 +4,7 @@ const { readFile } = require('node:fs/promises')
 const { randomUUID } = require('node:crypto')
 const { createInterface } = require('node:readline')
 const { request } = require('node:http')
-const client = process.argv[2] === 'Codex' ? 'Codex' : 'Claude'
+const client = ['Codex','Antigravity'].includes(process.argv[2]) ? process.argv[2] : 'Claude'
 const session = randomUUID()
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
 const file = join(homedir(), '.flictzz', client + '.json')

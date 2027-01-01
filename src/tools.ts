@@ -1,3 +1,15 @@
+import {
+  kinds,
+  transitions,
+  blends,
+  fx,
+  transition,
+  saved,
+  fonts,
+  titles,
+  title,
+  timedWords,
+} from './look'
 import { channel, points, automation, grid, handles, audioProps } from './motion'
 import type { Envelope } from './sound'
 import { z } from 'zod'
@@ -606,6 +618,119 @@ export function createTools(c: Context): Catalog {
         },
       },
     ],
+  )
+  register('effects_list', 'List filters, transitions, blend modes and saved stacks.', {}, (_, e) => ({
+    effects: kinds.options,
+    transitions: transitions.options,
+    blend: blends.options,
+    presets: e.project.presets?.map((x) => x.name),
+  }))
+  const effects = (p: Project, id: string) => find(p.clips, id).effects ?? []
+  actions('effect_add', 'Append a filter to the stack.', { id, effect: fx }, (a, p) => [
+    { op: 'update', id: a.id, value: { effects: [...effects(p, a.id), a.effect] } },
+  ])
+  for (const remove of [true, false])
+    actions(
+      remove ? 'effect_remove' : 'effect_update',
+      'Remove or replace a filter by zero-based index.',
+      { id, index: frame, effect: fx.optional() },
+      (a, p) => {
+        const list = [...effects(p, a.id)]
+        if (!list[a.index] || (!remove && !a.effect))
+          throw Error('Choose an existing filter index and supply its new effect when replacing.')
+        list.splice(a.index, 1, ...(remove ? [] : [a.effect!]))
+        return [{ op: 'update', id: a.id, value: { effects: list } }]
+      },
+    )
+  actions(
+    'transition_set',
+    'Set or clear an edge transition.',
+    { id, transition: transition.nullable() },
+    (a) => [{ op: 'update', id: a.id, value: { transition: a.transition } }],
+  )
+  actions(
+    'preset_save',
+    'Save this clip filter stack in the project.',
+    { id, name: saved.shape.name },
+    (a, p) => [{ op: 'preset', value: { name: a.name, effects: effects(p, a.id) } }],
+  )
+  actions('preset_apply', 'Apply a saved filter stack.', { id, name: saved.shape.name }, (a, p) => {
+    const v = p.presets?.find((x) => x.name === a.name)
+    if (!v) throw Error('Choose a name from effects_list.')
+    return [{ op: 'update', id: a.id, value: { effects: v.effects } }]
+  })
+  register(
+    'color_match',
+    'Match mean RGB to another clip at its source in-point.',
+    { ...edit, id, target: id },
+    async (a, e, actor, sid) => {
+      const [x, y] = [a.id, a.target].map((id) => find(e.project.clips, id))
+      const balance = await c.work<[number, number, number]>(
+        'balance',
+        await asset(x.media),
+        await asset(y.media),
+        x.offset,
+        y.offset,
+      )
+      e.edit([{ op: 'update', id: a.id, value: { balance } }], a.revision, actor, sid, a.dry_run)
+      if (!a.dry_run) await c.changed(false)
+      return { changed: a.id, balance }
+    },
+  )
+  register(
+    'fonts_list',
+    'List common system font choices and project fonts. Unavailable faces fall back to sans-serif.',
+    {},
+    (_, e) => ({
+      fonts: [
+        ...new Set([...fonts, ...e.project.clips.flatMap((x) => (x.title ? [x.title.font] : []))]),
+      ],
+    }),
+  )
+  actions(
+    'text_add',
+    'Add a new title layer above a clip.',
+    { id, title: title.omit({ fontData: true }), start: frame, length: frame.min(1) },
+    (a, p) =>
+      titles(
+        find(p.clips, a.id),
+        [{ start: a.start, end: a.start + a.length, text: a.title.text }],
+        a.title,
+      ),
+  )
+  actions(
+    'text_update',
+    'Replace a title and its styling.',
+    { id, title: title.omit({ fontData: true }) },
+    (a, p) => {
+      const t = find(p.clips, a.id).title
+      if (!t) throw Error('Choose a title layer.')
+      return [{ op: 'update', id: a.id, value: { title: a.title } }]
+    },
+  )
+  register(
+    'captions_generate',
+    'Queue word timing, or supply the completed job ID to place an editable caption track.',
+    { ...edit, id, job_id: id.optional() },
+    async (a, e, actor, sid) => {
+      const x = find(e.project.clips, a.id),
+        j = a.job_id
+      if (!j)
+        return analyze({ ...a, id: x.media }, 'transcribe', { model: c.access.model, language: 'auto' })
+      const m = await asset(x.media)
+      if (
+        c.jobs.get(j)?.status !== 'done' ||
+        analysis.get(j)?.asset.key !== m.key ||
+        analysis.get(j)?.action !== 'transcribe'
+      )
+        throw Error('Choose a finished transcription job for this source.')
+      const cmds = titles(x, timedWords((await json(join(c.root, 'analysis', j + '.json'))).rows, x), {
+        size: Math.round(e.project.height * 0.09),
+      })
+      e.edit(cmds, a.revision, actor, sid, a.dry_run)
+      if (!a.dry_run) await c.changed(false)
+      return { changed: 'Word captions', count: cmds.length - 1 }
+    },
   )
   return defs
 }

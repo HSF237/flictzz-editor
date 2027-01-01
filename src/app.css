@@ -762,3 +762,77 @@ footer svg.lucide {
 .review .sourceLink:hover {
   color: var(--accent);
 }
+.tools textarea {
+  width: 100%;
+  min-height: 58px;
+  background: #151619;
+  color: white;
+  border: 1px solid #484b51;
+  padding: 8px;
+  resize: vertical;
+}
+.tools .file {
+  background: #303238;
+  border-radius: 4px;
+  padding: 7px;
+  cursor: pointer;
+}
+.tools input[type='color'] {
+  width: 35px;
+  min-width: 20px;
+  padding: 0;
+  display: block;
+}
+.tools .fx {
+  padding: 4px 0 5px;
+  border-bottom: 1px solid #383a3f;
+}
+.tools select {
+  max-width: 100%;
+}
+.creator > input {
+  width: 100%;
+}
+.creator .line input {
+  width: 55%;
+  accent-color: #ff684c;
+}
+.alphabet,
+.pixelGrid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  margin: 8px 0;
+}
+.pixelGrid {
+  grid-template-columns: repeat(5, 1fr);
+  width: 145px;
+  margin: auto;
+  touch-action: none;
+}
+.creator button {
+  min-width: 0;
+  padding: 2px;
+}
+.creator button[aria-pressed='true'] {
+  background: #ff674c;
+  color: #16161a;
+}
+.creator .toolrow button {
+  padding: 6px;
+}
+.typeStyles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.typeStyles button {
+  font-size: 16px;
+  height: 46px;
+  background: #111215;
+  font-weight: 400;
+  overflow: hidden;
+}
+.typeStyles button:hover {
+  background: #282d32;
+}

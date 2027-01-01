@@ -119,6 +119,7 @@ export async function advancedMix(root: string, snap: Snapshot, start: number, c
   for (const c of p.clips) {
     const a = assets[c.media]
     if (
+      c.title ||
       !a?.info.audio ||
       c.start >= start + count ||
       end(c) <= base ||

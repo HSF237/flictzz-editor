@@ -125,7 +125,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         g.roundRect(x, sy, cw, row - 9, 4)
         g.clip()
         rect(x, sy, cw, row - 9, active ? '#744137' : audio ? '#344c4c' : '#394759')
-        const thumb = s.thumbs[m.id]
+        const thumb = c.title ? undefined : s.thumbs[m.id]
         if (thumb) {
           if (!images.has(thumb)) {
             const img = new Image()
@@ -146,13 +146,13 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
             g.globalAlpha = 1
           }
         }
-        const wave = s.audio[m.id]?.wave
+        const wave = c.title ? undefined : s.audio[m.id]?.wave
         if (wave)
           for (let dx = Math.max(0, Math.floor(left - x)); dx < Math.min(w - x, cw); dx += 2) {
             const peak = (wave[Math.round(value(c, 'source', c.start + dx / step))] ?? 0) / 255
             rect(x + dx, sy + 32 - peak * 12, 1, 1 + peak * 24, '#d4e6e4')
           }
-        text(m.name, Math.max(x + 7, left + 4), sy + 12, '#f0f1f4')
+        text(c.title?.text ?? m.name, Math.max(x + 7, left + 4), sy + 12, '#f0f1f4')
         if (active) {
           g.strokeStyle = '#ff7359'
           g.lineWidth = 3

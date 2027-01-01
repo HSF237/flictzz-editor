@@ -199,7 +199,8 @@ export async function mix(root: string, { p, assets }: Snapshot, f: number, coun
   const out = new Float32Array((sample(f + count) - sample(f)) * 2)
   for (const c of p.clips) {
     const a = assets[c.media]
-    if (!a?.info.audio || !c.volume || p.tracks.some((t) => t.id === c.track && t.muted)) continue
+    if (c.title || !a?.info.audio || !c.volume || p.tracks.some((t) => t.id === c.track && t.muted))
+      continue
     for (let i = Math.max(f, c.start); i < Math.min(f + count, end(c));) {
       const src = i - c.start + c.offset,
         base = src - (src % chunk)
@@ -288,7 +289,7 @@ export class Pictures {
     f: number,
     mode: 'half' | 'quarter' | 'full',
   ): Promise<Picture> {
-    const active = layers(p, f).filter((c) => assets[c.media]?.info.kind !== 'audio')
+    const active = layers(p, f).filter((c) => c.title || assets[c.media]?.info.kind !== 'audio')
     for (const [id, d] of this.decoders)
       if (!active.some((c) => c.id === id)) {
         d.close()
@@ -299,6 +300,10 @@ export class Pictures {
     for (const clip of active) {
       const a = assets[clip.media]
       if (!a) throw Error('Missing media. Relink it in the bin.')
+      if (clip.title) {
+        result.push({ clip, w: p.width, h: p.height, encoded: false, bytes: new Uint8Array() })
+        continue
+      }
       const { width: w, height: h, kind } = a.info,
         time = kind === 'image' ? 0 : clamp(value(clip, 'source', f), 0, a.info.frames - 1),
         src = Math.round(time)
@@ -333,6 +338,19 @@ export class Pictures {
         }
       }
     }
+    for (const l of result)
+      if (!l.clip.title && l.clip.effects?.some((x) => x.type === 'Echo')) {
+        const a = assets[l.clip.media],
+          i =
+            a.info.kind === 'image'
+              ? 0
+              : clamp(
+                  Math.round(value(l.clip, 'source', Math.max(l.clip.start, f - 5))),
+                  0,
+                  a.info.frames - 1,
+                )
+        l.echo = await readFile(join(part(root, a, i), (i % chunk) + '.png'))
+      }
     const scale = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
     return {
       ratio: scale,
@@ -428,6 +446,9 @@ export async function encode(
                 const old = previous!.layers[k]
                 return (
                   !l.clip.keys &&
+                  !l.clip.title &&
+                  !l.clip.effects?.length &&
+                  !l.clip.transition &&
                   old.clip === l.clip &&
                   (l.bytes === old.bytes || isDeepStrictEqual(l.bytes, old.bytes))
                 )

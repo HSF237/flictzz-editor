@@ -332,7 +332,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
           </>
         )}
       </details>
-      {m.audio && (
+      {m.audio && !c.title && (
         <details className="tools">
           <summary>Audio &amp; beats</summary>
           {env && (

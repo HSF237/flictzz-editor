@@ -170,6 +170,8 @@ export async function analyze(
         )
         const task = ctx.transcribeData(stdout, {
           language: t.language,
+          tokenTimestamps: true,
+          includeTokens: true,
           maxThreads: 2,
           audioCtx: 'auto',
         })
@@ -178,12 +180,24 @@ export async function analyze(
         const result = await task.promise
         signal.removeEventListener('abort', cancel)
         signal.throwIfAborted()
-        for (const r of result.segments)
-          state.rows.push({
-            start: f + Math.round((r.t0 * rate) / 100),
-            end: Math.min(f + count, f + Math.round((r.t1 * rate) / 100)),
-            text: r.text,
-          })
+        for (const r of result.segments) {
+          const tokens = r.tokens?.length ? r.tokens : [r],
+            words: { text: string; t0: number; t1: number }[] = []
+          for (const token of tokens) {
+            const last = words.at(-1)
+            if (last && !/^\s/.test(token.text)) {
+              last.text += token.text
+              last.t1 = token.t1
+            } else words.push({ text: token.text, t0: token.t0, t1: token.t1 })
+          }
+          for (const w of words)
+            if (w.text.trim())
+              state.rows.push({
+                start: f + Math.round(((w.t0 < 0 ? r.t0 : w.t0) * rate) / 1000),
+                end: Math.min(f + count, f + Math.round(((w.t1 < 0 ? r.t1 : w.t1) * rate) / 1000)),
+                text: w.text.trim(),
+              })
+        }
         state.next += count
         await save()
       }
@@ -234,4 +248,17 @@ export async function checkOutput(file: string, expected: number) {
     codec: video.codec_name,
     audio: streams.some((s: any) => s.codec_type === 'audio'),
   }
+}
+export async function balance(root: string, a: Asset, b: Asset, f: number, g: number) {
+  const mean = async (x: Asset, n: number) => {
+    const sig = await signature(root, x, n),
+      avg = [0, 0, 0]
+    sig.forEach((v, i) => {
+      if (i % 4 < 3) avg[i % 4] += v / (sig.length / 4)
+    })
+    return avg
+  }
+  const src = await mean(a, f),
+    target = await mean(b, g)
+  return src.map((x, i) => Math.min(4, Math.max(0.25, (target[i] + 6) / (x + 6))))
 }

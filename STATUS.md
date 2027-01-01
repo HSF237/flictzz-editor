@@ -54,3 +54,15 @@ Milestones 4–7 follow. The public GitHub repository is HSF237/flictzz-editor. 
 ## Browser review
 
 The image-only Vite build exercised the shared UI, canvas, playback, split, undo, presets and PNG output in isolated Chromium without the desktop preload. The test intercepted the download link and checked its PNG payload. Native desktop services stay local.
+
+## Milestone 4 · Looks and type
+
+- 29 effect operations, including grading controls, 26 blends, nine edge transitions, amount keys, project stack presets, normalized 3D LUTs, mean RGB matching and an RGB histogram. This first version uses a midtone gamma control for curves and colour pickers for tonal ranges. Echo samples one prior frame. A clip currently has one transition edge.
+- Editable titles have 14 self-hosted fonts plus system choices, file import, 8 styles, 13 animation modes, arc layout, stroke, dual fill, shadow, extrusion, texture and bevel. Arc layout uses a parabola. Font studio draws capitals, digits and four punctuation marks, and maps lowercase to capitals. Desktop exports and embeds an OpenType font.
+- The desktop test validated 27,044 OTF bytes and placed 12 word clips from a 3.65-second English speech fixture. The local model is optional. Check generated boundaries and names before publishing. Font and animation coverage was sampled. Not every combination or writing system was tested.
+- The 54-tool desktop run used separate Claude, Codex and Antigravity identities through local SDK clients. It exercised a real Antigravity-tagged edit, effects, presets and animated type, and completed a 300-frame export. The named client apps and the Windows extension installer remain unverified.
+- Browser review now supports looks, type, font creation and an optional paired MCP bridge. The bridge exposes project_get and timeline_edit only and requires an active local Node process. A local Chromium test checked pairing, read-only rejection, a live edit and stale rejection. Production browser permissions vary. No user footage, pairing token or model was committed.
+
+## Next
+
+Milestones 5–7 cover cutout and tracking, reference mode and finishing work.

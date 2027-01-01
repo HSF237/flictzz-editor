@@ -8,7 +8,7 @@ FFmpeg and ffprobe run as separate programs. The installed Linux FFmpeg binary c
 
 The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.cpp) is listed as MIT, SHA-256 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f. The whisper.cpp binding is MIT. OpenCV 4.12 is Apache-2.0, with its npm wrapper listed below. The MCPB packaging CLI (@anthropic-ai/mcpb 2.1.2, MIT) is used for development only. The bundled extension contains this project's own Node bridge and manifest.
 
-No model, font, song, sample or other media is bundled in the app. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
+The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No model or song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
 
 | Package and version | Declared licence |
 | --- | --- |
@@ -49,6 +49,20 @@ No model, font, song, sample or other media is bundled in the app. The interface
 | @ffprobe-installer/linux-x64@5.2.0 | GPL-3.0 |
 | @ffprobe-installer/win32-ia32@5.1.0 | GPL-3.0 |
 | @ffprobe-installer/win32-x64@5.1.0 | GPL-3.0 |
+| @fontsource/anton@6.0.3 | OFL-1.1 |
+| @fontsource/archivo-black@6.0.1 | OFL-1.1 |
+| @fontsource/barlow-condensed@6.0.3 | OFL-1.1 |
+| @fontsource/bebas-neue@6.0.2 | OFL-1.1 |
+| @fontsource/black-ops-one@6.0.2 | OFL-1.1 |
+| @fontsource/noto-sans-arabic@6.0.1 | OFL-1.1 |
+| @fontsource/noto-sans-malayalam@6.0.1 | OFL-1.1 |
+| @fontsource/orbitron@6.0.0 | OFL-1.1 |
+| @fontsource/oswald@6.0.2 | OFL-1.1 |
+| @fontsource/permanent-marker@6.0.0 | Apache-2.0 |
+| @fontsource/playfair-display@6.0.2 | OFL-1.1 |
+| @fontsource/space-grotesk@6.0.2 | OFL-1.1 |
+| @fontsource/teko@6.0.0 | OFL-1.1 |
+| @fontsource/unbounded@6.0.2 | OFL-1.1 |
 | @fugood/node-whisper-darwin-arm64@1.2.0-rc.4 | MIT |
 | @fugood/node-whisper-darwin-x64@1.2.0-rc.4 | MIT |
 | @fugood/node-whisper-linux-arm64-cuda@1.2.0-rc.4 | MIT |
@@ -103,6 +117,7 @@ No model, font, song, sample or other media is bundled in the app. The interface
 | @types/node@10.17.60 | MIT |
 | @types/node@22.20.8 | MIT |
 | @types/node@24.19.5 | MIT |
+| @types/opentype.js@1.3.10 | MIT |
 | @types/pngjs@6.0.5 | MIT |
 | @types/react-dom@19.3.0 | MIT |
 | @types/react@19.3.4 | MIT |
@@ -221,6 +236,7 @@ No model, font, song, sample or other media is bundled in the app. The interface
 | object-keys@1.1.1 | MIT |
 | on-finished@2.4.2 | MIT |
 | once@1.4.0 | ISC |
+| opentype.js@1.3.4 | MIT |
 | p-cancelable@2.1.1 | MIT |
 | parse-cache-control@1.0.1 | BSD-3-Clause (checked package LICENSE) |
 | parseurl@1.3.3 | MIT |
@@ -269,8 +285,10 @@ No model, font, song, sample or other media is bundled in the app. The interface
 | source-map-js@1.3.0 | BSD-3-Clause |
 | sprintf-js@1.1.3 | BSD-3-Clause |
 | statuses@2.0.2 | MIT |
+| string.prototype.codepointat@0.2.1 | MIT |
 | string_decoder@1.4.0 | MIT |
 | sumchecker@3.0.1 | Apache-2.0 |
+| tiny-inflate@1.0.3 | MIT |
 | tinyglobby@0.2.17 | MIT |
 | toidentifier@1.0.1 | MIT |
 | tsx@4.23.18 | MIT |

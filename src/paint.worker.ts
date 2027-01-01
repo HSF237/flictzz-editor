@@ -1,3 +1,6 @@
+import { filters, blendCode } from './filters'
+import { blends } from './look'
+import { glyphs } from './glyphs'
 import { sampleClip, value } from './motion'
 import type { Picture } from './shared'
 const surface = new OffscreenCanvas(2, 2)
@@ -48,6 +51,7 @@ function setup() {
       `#version 300 es
   precision highp float;
   uniform sampler2D source;
+  ${blendCode}
   uniform float opacity;
   in vec2 uv;
   in vec2 delta;
@@ -58,7 +62,7 @@ function setup() {
       for(int i=1;i<8;i++)tex+=texture(source,uv+delta*float(i)/7.);
       tex*=.125;
     }
-    color=vec4(tex.rgb,tex.a*opacity);
+    if(blend>0)tex.rgb=mode(texelFetch(background,ivec2(gl_FragCoord.xy),0).rgb,tex.rgb);color=vec4(tex.rgb,tex.a*opacity);
   }`,
     ),
   )
@@ -83,7 +87,28 @@ function setup() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-  return { gl, u: uniforms }
+  gl.uniform1i(at('background'), 1)
+  const extra = (unit: number) => {
+    gl.activeTexture(unit)
+    const t = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, t)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    return t
+  }
+  const background = extra(gl.TEXTURE1),
+    trail = extra(gl.TEXTURE3)
+  gl.activeTexture(gl.TEXTURE0)
+  return {
+    gl,
+    u: uniforms,
+    tex: tex!,
+    background,
+    trail,
+    program,
+    blend: at('blend'),
+    process: filters(gl, shader),
+  }
 }
 let ctx: ReturnType<typeof setup>
 async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: boolean) {
@@ -98,7 +123,7 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
   gl.clearColor(0, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.uniform2f(u.viewport, width, height)
-  for (const { clip: raw, w, h, bytes, encoded } of layers) {
+  for (const { clip: raw, w, h, bytes, encoded, echo } of layers) {
     const clip = sampleClip(raw, frame),
       prev = sampleClip(raw, Math.max(raw.start, frame - 1)),
       b = value(raw, 'blur', frame)
@@ -112,14 +137,40 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
       (b * (clip.scale - prev.scale)) / clip.scale,
       (b * (clip.rotation - prev.rotation) * Math.PI) / 180,
     )
-    if (encoded) {
+    const blend = blends.options.indexOf(clip.blend ?? 'Normal')
+    gl.uniform1i(ctx.blend, blend)
+    if (blend) {
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(gl.TEXTURE_2D, ctx.background)
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0)
+    }
+    if (echo) {
+      gl.activeTexture(gl.TEXTURE3)
+      gl.bindTexture(gl.TEXTURE_2D, ctx.trail)
+      const prev = await createImageBitmap(new Blob([echo as Uint8Array<ArrayBuffer>]))
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, prev)
+      prev.close()
+    }
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, ctx.tex)
+    let tw = w,
+      th = h
+    if (clip.title) {
+      const glyph = await glyphs(clip.title, w, h, frame - clip.start + (clip.base ?? 0))
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glyph)
+    } else if (encoded) {
       const bmp = await createImageBitmap(
         new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/png' }),
         { premultiplyAlpha: 'none', colorSpaceConversion: 'none' },
       )
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+      tw = bmp.width
+      th = bmp.height
       bmp.close()
     } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+    ctx.process(clip, frame, tw, th, ctx.tex)
+    gl.useProgram(ctx.program)
+    gl.viewport(0, 0, width, height)
     const fit = Math.min(width / w, height / h) * clip.scale
     gl.uniform2f(u.size, w * fit, h * fit)
     gl.uniform2f(u.offset, (clip.x - get('cameraX')) / ratio, (clip.y - get('cameraY')) / ratio)

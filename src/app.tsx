@@ -1,3 +1,5 @@
+import { ReviewAgent } from './ReviewAgent'
+import { LookPanel } from './LookPanel'
 import { MotionPanel } from './MotionPanel'
 import { insert, local, value, type Channel } from './motion'
 import { createRoot } from 'react-dom/client'
@@ -280,11 +282,7 @@ function App({ initial }: { initial: State }) {
   ]
   if (review)
     for (let i = commands.length - 1; i >= 0; i--)
-      if (
-        ['Open project', 'Connect an AI', 'Background jobs', 'Save project', 'Save as'].includes(
-          commands[i][0],
-        )
-      )
+      if (['Open project', 'Background jobs', 'Save project', 'Save as'].includes(commands[i][0]))
         commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -391,14 +389,10 @@ function App({ initial }: { initial: State }) {
           <Search />
           Ctrl K
         </Btn>
-        {!review && (
-          <>
-            <Btn label="Connect an AI" on={() => setModal('Connect an AI')}>
-              <Keys />
-              AI
-            </Btn>
-          </>
-        )}
+        <Btn label="Connect an AI" on={() => setModal('Connect an AI')}>
+          <Keys />
+          AI
+        </Btn>
         {review && (
           <a
             className="sourceLink"
@@ -639,9 +633,10 @@ function App({ initial }: { initial: State }) {
               >
                 <div className="identity">
                   <Film />
-                  <strong>{source.name}</strong>
+                  <strong>{single.title?.text ?? source.name}</strong>
                 </div>
                 <MotionPanel {...{ s, c: single, f, seek, edit, patch, call, warn, snap }} />
+                <LookPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
                 <h3>Transform</h3>
                 <Field
                   name="Position X"
@@ -966,6 +961,7 @@ function App({ initial }: { initial: State }) {
                   ))}
                 </>
               )}
+              {modal === 'Connect an AI' && review && <ReviewAgent />}
               {modal === 'Connect an AI' && s.ai && (
                 <div className="connect">
                   <div className="line">
@@ -985,7 +981,7 @@ function App({ initial }: { initial: State }) {
                     </p>
                   )}
                   <h3>Access this session</h3>
-                  {(['Claude', 'Codex'] as const).map((agent) => (
+                  {(['Claude', 'Codex', 'Antigravity'] as const).map((agent) => (
                     <div className="line" key={agent}>
                       {agent}
                       <select
@@ -1019,6 +1015,18 @@ function App({ initial }: { initial: State }) {
                     Install Flictzz.mcpb in Claude Desktop. For Codex, run this command in a terminal.
                   </p>
                   <code>{s.ai.codex}</code>
+                  <p>Antigravity · Add to mcp_config.json</p>
+                  <code>
+                    {JSON.stringify(
+                      {
+                        mcpServers: {
+                          flictzz: { command: 'node', args: [s.ai.codex.split('"')[1], 'Antigravity'] },
+                        },
+                      },
+                      null,
+                      2,
+                    )}
+                  </code>
                   <div className="line">
                     Speech model
                     <button className="outline" onClick={() => call({ type: 'model' })}>
