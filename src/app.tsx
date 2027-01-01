@@ -1,3 +1,4 @@
+import { CutPanel } from './CutPanel'
 import { ReviewAgent } from './ReviewAgent'
 import { LookPanel } from './LookPanel'
 import { MotionPanel } from './MotionPanel'
@@ -637,6 +638,7 @@ function App({ initial }: { initial: State }) {
                 </div>
                 <MotionPanel {...{ s, c: single, f, seek, edit, patch, call, warn, snap }} />
                 <LookPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
+                <CutPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
                 <h3>Transform</h3>
                 <Field
                   name="Position X"

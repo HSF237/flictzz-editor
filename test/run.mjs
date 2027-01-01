@@ -6,6 +6,7 @@ for (const [suite, folder] of [
   ['mcp', 'mcp'],
   ['motion', 'motion'],
   ['looks', 'looks'],
+  ['tracking', 'tracking'],
 ]) {
   execFileSync(process.execPath, ['--import', 'tsx', 'test/' + suite + '.mjs'], {
     stdio: 'inherit',

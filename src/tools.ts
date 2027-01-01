@@ -1,3 +1,6 @@
+import { selection, green, behind } from './cutout'
+import { cached } from './flow'
+import { readFile } from 'node:fs/promises'
 import {
   kinds,
   transitions,
@@ -37,7 +40,12 @@ import {
 import { exists, source, json, rebase } from './storage'
 import { single } from './analysis'
 import type { Asset, Snapshot, Job, Analysis } from './shared'
-export type Access = { folders: string[]; edit: Record<Client, boolean>; model: string }
+export type Access = {
+  folders: string[]
+  edit: Record<Client, boolean>
+  cutModel: string
+  model: string
+}
 type Context = {
   access: Access
   root: string
@@ -730,6 +738,66 @@ export function createTools(c: Context): Catalog {
       e.edit(cmds, a.revision, actor, sid, a.dry_run)
       if (!a.dry_run) await c.changed(false)
       return { changed: 'Word captions', count: cmds.length - 1 }
+    },
+  )
+  register(
+    'matte_create',
+    'Queue CPU segmentation of source media with the chosen U2NetP model. Apply using clips_update matte:true when done.',
+    { ...edit, id },
+    (a) => {
+      if (!c.access.cutModel) throw Error('Choose U2NetP under Cutout & tracking first.')
+      return analyze(a, 'matte', { model: c.access.cutModel })
+    },
+  )
+  register(
+    'matte_preview',
+    'Show a cached source matte as a grayscale PNG.',
+    { id, frame },
+    async (a) => {
+      const item = await asset(a.id),
+        i = item.info.kind === 'image' ? 0 : a.frame
+      if (i >= item.info.frames) throw Error('Use an in-range frame.')
+      const path = cached(c.root, item, i) + '.matte'
+      if (!(await exists(path))) throw Error('Finish matte_create first.')
+      return { frame: i, png: await readFile(path, 'base64') }
+    },
+  )
+  actions(
+    'text_behind_subject',
+    'Put type behind an already keyed or masked subject.',
+    { id, text: title.shape.text },
+    (a, p) => behind(find(p.clips, a.id), a.text),
+  )
+  actions(
+    'key_green',
+    'Set key threshold, edge softness and green spill reduction.',
+    { id, green: green.nullable() },
+    (a) => [{ op: 'update', id: a.id, value: { green: a.green } }],
+  )
+  register(
+    'track_surface',
+    'Track one point or four clockwise corners, normalized coordinates on video media.',
+    { ...edit, id, points: selection, frame: frame.default(0) },
+    async (a) => {
+      const item = await asset(a.id)
+      if (item.info.kind !== 'video' || a.frame >= item.info.frames)
+        throw Error('Choose a frame within a video.')
+      return analyze(a, 'track', { points: a.points, frame: a.frame })
+    },
+  )
+  register(
+    'attach_to_track',
+    'Pin a layer to the result of track_surface.',
+    { ...edit, id, job_id: id },
+    async (a, e, actor, sid) => {
+      const job = analysis.get(a.job_id)
+      if (job?.action !== 'track' || c.jobs.get(a.job_id)?.status !== 'done')
+        throw Error('Use a finished track_surface job.')
+      await permitted(job.asset.file)
+      const { rows } = await json(join(c.root, 'analysis', a.job_id + '.json'))
+      e.edit([{ op: 'update', id: a.id, value: { pin: rows } }], a.revision, actor, sid, a.dry_run)
+      if (!a.dry_run) await c.changed(false)
+      return { changed: a.id, frames: rows.length }
     },
   )
   return defs

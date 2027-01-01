@@ -1,3 +1,4 @@
+import { matte, track } from './vision'
 import { envelope } from './sound'
 import { optical } from './flow'
 import { balance, analyze, sheet, checkOutput } from './analysis'
@@ -43,6 +44,10 @@ async function pump() {
   }
   try {
     if (task.kind === 'proxy') await proxies(root, task.asset, progress, abort.signal)
+    else if (task.kind === 'analysis' && task.action === 'matte')
+      await matte(root, task.asset, task.model!, progress, abort.signal)
+    else if (task.kind === 'analysis' && task.action === 'track')
+      await track(root, job.id, task, progress, abort.signal)
     else if (task.kind === 'analysis' && task.action === 'flow')
       await optical(root, task.asset, progress, abort.signal)
     else if (task.kind === 'analysis') await analyze(root, job.id, task, progress, abort.signal)

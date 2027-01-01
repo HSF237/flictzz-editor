@@ -39,6 +39,7 @@ const access: Access = {
   folders: [],
   edit: { Claude: false, Codex: false, Antigravity: false },
   model: '',
+  cutModel: '',
 }
 let ai: Awaited<ReturnType<typeof startServer>> | undefined, tested: boolean | undefined
 let audio: State['audio'] = {}
@@ -75,6 +76,7 @@ function state(): State {
     ai: {
       running: !!ai?.server.listening,
       folders: access.folders,
+      cutModel: basename(access.cutModel),
       model: basename(access.model),
       edit: access.edit,
       tested,
@@ -279,6 +281,38 @@ async function handle(req: Request) {
       access.edit = { Claude: false, Codex: false, Antigravity: false }
       access.folders = []
       return
+    case 'cutModel': {
+      const picked = await dialog.showOpenDialog(win, {
+        title: 'Choose U2NetP',
+        properties: ['openFile'],
+        filters: [{ name: 'U2NetP', extensions: ['onnx'] }],
+      })
+      if (!picked.canceled) access.cutModel = await realpath(picked.filePaths[0])
+      return
+    }
+    case 'vision': {
+      const clip = find(editor.project.clips, req.id),
+        a = assets[clip.media]
+      if (!ready.includes(clip.media) || a.info.kind === 'audio')
+        throw Error('Choose a ready visual clip.')
+      if (!req.points && !access.cutModel) throw Error('Choose u2netp.onnx first.')
+      await work('queue', {
+        kind: 'analysis',
+        action: req.points ? 'track' : 'matte',
+        asset: a,
+        frame: clip.offset,
+        points: req.points,
+        model: req.points ? undefined : access.cutModel,
+      })
+      return
+    }
+    case 'attach': {
+      const j = jobs.get(req.job)
+      if (j?.status !== 'done' || !j.name.startsWith('track ·')) throw Error('Complete a track first.')
+      const { rows } = await json(join(root, 'analysis', j.id + '.json'))
+      editor.edit([{ op: 'update', id: req.id, value: { pin: rows } }], req.revision)
+      break
+    }
     case 'speech': {
       const a = assets[req.id]
       if (!a?.info.audio || !access.model) throw Error('Choose audio and a local speech model first.')

@@ -63,6 +63,12 @@ The image-only Vite build exercised the shared UI, canvas, playback, split, undo
 - The 54-tool desktop run used separate Claude, Codex and Antigravity identities through local SDK clients. It exercised a real Antigravity-tagged edit, effects, presets and animated type, and completed a 300-frame export. The named client apps and the Windows extension installer remain unverified.
 - Browser review now supports looks, type, font creation and an optional paired MCP bridge. The bridge exposes project_get and timeline_edit only and requires an active local Node process. A local Chromium test checked pairing, read-only rejection, a live edit and stale rejection. Production browser permissions vary. No user footage, pairing token or model was committed.
 
-## Next
+## Milestone 5 · Cutout and tracking
 
-Milestones 5–7 cover cutout and tracking, reference mode and finishing work.
+- Added CPU U²-Net segmentation with per-frame disk cache, frame-local keep/erase brushes, feathered pen and shape masks, green-key spill suppression, foreground/title layers, OpenCV point and four-corner flow, perspective pinning, light and motion response. Six MCP tools were added.
+- Linux Electron test ran real U2NetP inference on a generated still, applied the matte, used a green screen and placed text behind a subject. Four corners followed a moving rectangle for 18 frames. The final top-left x measured 96.04 px against 96 expected. The test attached the result to another layer.
+- Limits include a 320-square matte, manual model choice, the first-frame drawing thumbnail, one interpolated shape and per-frame brush corrections. Rebuild caches on another machine. Corners can drift with occlusion. Align the overlay start with the tracked in-point and use a project-filling background. Automatic light and blur are approximate. Extended footage, interrupted matte builds and Windows runtime behavior remain unverified.
+
+## In progress
+
+Multi-file browser import, then reference mode and finishing work.

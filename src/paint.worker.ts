@@ -1,3 +1,5 @@
+import { maskBitmap, warp } from './cutout'
+import { local } from './motion'
 import { filters, blendCode } from './filters'
 import { blends } from './look'
 import { glyphs } from './glyphs'
@@ -24,7 +26,7 @@ function setup() {
     shader(
       gl.VERTEX_SHADER,
       `#version 300 es
-  uniform vec2 viewport, size, offset;
+  uniform vec2 viewport, size, offset;uniform bool pinned;uniform mat3 corners;
   uniform float angle;
   uniform vec3 perspective;
   uniform vec2 tilt;
@@ -41,6 +43,7 @@ function setup() {
     delta=(mat2(c,-s,s,c)*movement.xy+movement.z*pt+movement.w*vec2(-pt.y,pt.x))/max(size,vec2(1.));
     pt=mat2(c,s,-s,c)*pt+offset;
     gl_Position=vec4(pt*vec2(2.,-2.)/viewport,0.,depth);
+    if(pinned){vec3 h=corners*vec3(uv,1.);gl_Position=vec4((2.*h.xy-h.zz)*vec2(1.,-1.),0.,h.z);}
   }`,
     ),
   )
@@ -52,7 +55,7 @@ function setup() {
   precision highp float;
   uniform sampler2D source;
   ${blendCode}
-  uniform float opacity;
+  uniform float opacity, relight;uniform vec3 green;uniform sampler2D matte,manual;uniform bool cut,pen;
   in vec2 uv;
   in vec2 delta;
   out vec4 color;
@@ -62,6 +65,10 @@ function setup() {
       for(int i=1;i<8;i++)tex+=texture(source,uv+delta*float(i)/7.);
       tex*=.125;
     }
+    if(green.x>=0.){float diff=tex.g-max(tex.r,tex.b);tex.a*=1.-smoothstep(green.x,green.x+max(.001,green.y),diff);tex.g-=max(0.,diff)*green.z;}
+    if(cut)tex.a*=texture(matte,uv).r;
+    if(pen){vec4 m=texture(manual,uv);tex.a=mix(tex.a*m.g*m.a,1.,m.r-m.g);}
+    tex.rgb*=relight;
     if(blend>0)tex.rgb=mode(texelFetch(background,ivec2(gl_FragCoord.xy),0).rgb,tex.rgb);color=vec4(tex.rgb,tex.a*opacity);
   }`,
     ),
@@ -97,12 +104,19 @@ function setup() {
     return t
   }
   const background = extra(gl.TEXTURE1),
-    trail = extra(gl.TEXTURE3)
+    trail = extra(gl.TEXTURE3),
+    matte = extra(gl.TEXTURE4),
+    manual = extra(gl.TEXTURE5)
+  gl.uniform1i(at('matte'), 4)
+  gl.uniform1i(at('manual'), 5)
   gl.activeTexture(gl.TEXTURE0)
   return {
     gl,
     u: uniforms,
     tex: tex!,
+    at,
+    matte,
+    manual,
     background,
     trail,
     program,
@@ -123,10 +137,41 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
   gl.clearColor(0, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.uniform2f(u.viewport, width, height)
-  for (const { clip: raw, w, h, bytes, encoded, echo } of layers) {
-    const clip = sampleClip(raw, frame),
+  for (const { clip: raw, w, h, bytes, encoded, echo, mask } of layers) {
+    const clip = { ...sampleClip(raw, frame) },
       prev = sampleClip(raw, Math.max(raw.start, frame - 1)),
       b = value(raw, 'blur', frame)
+    const { at } = ctx
+    const idx = Math.min(clip.pin?.length ?? 0, Math.max(1, local(raw, frame) + 1)) - 1
+    const pin = clip.pin?.[idx],
+      prevPin = clip.pin?.[Math.max(0, idx - 1)]
+    gl.uniform1i(at('pinned'), pin?.points.length === 4 ? 1 : 0)
+    gl.uniform1f(
+      at('relight'),
+      pin ? Math.max(0.5, Math.min(1.5, (pin.light + 40) / (clip.pin![0].light + 40))) : 1,
+    )
+    if (pin?.points.length === 4) gl.uniformMatrix3fv(at('corners'), false, warp(pin.points))
+    if (pin?.points.length === 1) {
+      clip.x += (pin.points[0][0] - 0.5) * width * ratio
+      clip.y += (pin.points[0][1] - 0.5) * height * ratio
+    }
+    const gr = clip.green
+    gl.uniform3f(at('green'), gr?.threshold ?? -1, gr?.softness ?? 0, gr?.spill ?? 0)
+    gl.uniform1i(at('cut'), mask ? 1 : 0)
+    gl.uniform1i(at('pen'), clip.masks?.length ? 1 : 0)
+    if (mask) {
+      const bmp = await createImageBitmap(new Blob([mask as Uint8Array<ArrayBuffer>]))
+      gl.activeTexture(gl.TEXTURE4)
+      gl.bindTexture(gl.TEXTURE_2D, ctx.matte)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+      bmp.close()
+    }
+    if (clip.masks?.length) {
+      const canvas = maskBitmap(clip, local(clip, frame), Math.min(1920, w), Math.min(1920, h))
+      gl.activeTexture(gl.TEXTURE5)
+      gl.bindTexture(gl.TEXTURE_2D, ctx.manual)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
+    }
     const get = (k: import('./motion').Channel) => value(raw, k, frame)
     gl.uniform3f(u.perspective, get('z') / ratio, get('cameraZ') / ratio, Math.max(width, height))
     gl.uniform2f(u.tilt, (get('tilt') * Math.PI) / 180, (get('yaw') * Math.PI) / 180)
@@ -137,6 +182,11 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
       (b * (clip.scale - prev.scale)) / clip.scale,
       (b * (clip.rotation - prev.rotation) * Math.PI) / 180,
     )
+    if (pin && prevPin) {
+      const dx = prevPin.points[0][0] - pin.points[0][0],
+        dy = prevPin.points[0][1] - pin.points[0][1]
+      gl.uniform4f(u.movement, dx * width * 0.5, dy * height * 0.5, 0, 0)
+    }
     const blend = blends.options.indexOf(clip.blend ?? 'Normal')
     gl.uniform1i(ctx.blend, blend)
     if (blend) {

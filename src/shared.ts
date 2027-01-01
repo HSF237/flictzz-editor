@@ -2,6 +2,7 @@ import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
 export type Layer = {
+  mask?: Uint8Array
   echo?: Uint8Array
   clip: Clip
   w: number
@@ -20,7 +21,8 @@ export type Job = {
 }
 export type Analysis = {
   kind: 'analysis'
-  action: 'shots' | 'match' | 'transcribe' | 'flow'
+  action: 'shots' | 'match' | 'transcribe' | 'flow' | 'matte' | 'track'
+  points?: import('./cutout').XY[]
   asset: Asset
   threshold?: number
   reference?: Asset
@@ -54,6 +56,7 @@ export type State = {
     running: boolean
     folders: string[]
     codex: string
+    cutModel: string
     model: string
     edit: { Claude: boolean; Codex: boolean; Antigravity: boolean }
     tested?: boolean
@@ -64,6 +67,9 @@ export type Request =
   | { type: 'approve' | 'testAI' | 'model' | 'disconnect' }
   | { type: 'permit'; agent: 'Codex' | 'Claude' | 'Antigravity'; edit: boolean }
   | { type: 'revoke'; path: string }
+  | { type: 'cutModel' }
+  | { type: 'vision'; id: string; points?: import('./cutout').XY[] }
+  | { type: 'attach'; id: string; job: string; revision: number }
   | { type: 'speech'; id: string }
   | { type: 'applyCaptions'; id: string; job: string; revision: number }
   | { type: 'match'; id: string; target: string; revision: number }

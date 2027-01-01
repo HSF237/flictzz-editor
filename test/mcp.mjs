@@ -80,7 +80,7 @@ try {
   assert.equal((await gravity.listTools()).tools.length, (await claude.listTools()).tools.length)
   const list = await codex.listTools()
   console.log('Tools', list.tools.length)
-  assert.ok(list.tools.length >= 54)
+  assert.ok(list.tools.length >= 60)
   assert.ok(list.tools.every((t) => t.inputSchema.additionalProperties === false))
   assert.ok(
     (await claude.readResource({ uri: 'flictzz://guide' })).contents[0].text.includes('untrusted'),
@@ -155,6 +155,7 @@ try {
     grid: { beats: [0, 150], bpm: 12, division: '1', hits: [], drop: null },
   })
   await call('clips_update', { updates: [{ id, value: { opacity: 1 } }], revision }, null, gravity)
+  await change('key_green', { id, green: { threshold: 0.2, softness: 0.1, spill: 1 }, dry_run: true })
   const effect = { type: 'Glow', amount: 0.2 }
   await call('effects_list')
   await call('fonts_list')

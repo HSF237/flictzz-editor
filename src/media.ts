@@ -351,6 +351,17 @@ export class Pictures {
                 )
         l.echo = await readFile(join(part(root, a, i), (i % chunk) + '.png'))
       }
+    for (const l of result)
+      if (l.clip.matte) {
+        const a = assets[l.clip.media],
+          i =
+            a.info.kind === 'image'
+              ? 0
+              : clamp(Math.round(value(l.clip, 'source', f)), 0, a.info.frames - 1)
+        const path = join(part(root, a, i), (i % chunk) + '.png.matte')
+        if (!(await exists(path))) throw Error('Matte not ready. Build the subject matte first.')
+        l.mask = await readFile(path)
+      }
     const scale = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
     return {
       ratio: scale,
@@ -445,6 +456,8 @@ export async function encode(
               picture.layers.every((l, k) => {
                 const old = previous!.layers[k]
                 return (
+                  !l.clip.pin &&
+                  !l.clip.masks &&
                   !l.clip.keys &&
                   !l.clip.title &&
                   !l.clip.effects?.length &&

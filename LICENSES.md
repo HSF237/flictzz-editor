@@ -6,6 +6,8 @@ Electron contains Chromium, Node and third-party components. Retain the Electron
 
 FFmpeg and ffprobe run as separate programs. The installed Linux FFmpeg binary carries a GPLv3 notice. The Windows helper package for ffprobe declares GPL-3.0. The actual Windows binaries, build flags, notices, corresponding sources and redistribution requirements must be checked before publishing an installer. This source archive contains no binary distributions.
 
+The optional [U²-Net small weights](https://github.com/xuebinqin/U-2-Net) by Qin et al. (Pattern Recognition 2020) use Apache-2.0. The [rembg ONNX conversion](https://huggingface.co/nfa04/u2netp-onnx) is selected locally. The supported SHA-256 is 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8. ONNX Runtime uses the CPU provider.
+
 The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.cpp) is listed as MIT, SHA-256 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f. The whisper.cpp binding is MIT. OpenCV 4.12 is Apache-2.0, with its npm wrapper listed below. The MCPB packaging CLI (@anthropic-ai/mcpb 2.1.2, MIT) is used for development only. The bundled extension contains this project's own Node bridge and manifest.
 
 The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No model or song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
@@ -124,6 +126,7 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | @types/responselike@1.0.3 | MIT |
 | @types/yauzl@2.10.3 | MIT |
 | accepts@2.0.0 | MIT |
+| adm-zip@0.5.18 | MIT |
 | agent-base@6.0.2 | MIT |
 | ajv-formats@3.0.1 | MIT |
 | ajv@8.21.0 | MIT |
@@ -236,6 +239,8 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | object-keys@1.1.1 | MIT |
 | on-finished@2.4.2 | MIT |
 | once@1.4.0 | ISC |
+| onnxruntime-common@1.22.0 | MIT |
+| onnxruntime-node@1.22.0 | MIT |
 | opentype.js@1.3.4 | MIT |
 | p-cancelable@2.1.1 | MIT |
 | parse-cache-control@1.0.1 | BSD-3-Clause (checked package LICENSE) |

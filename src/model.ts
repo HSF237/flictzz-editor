@@ -1,3 +1,4 @@
+import { cutoutProps } from './cutout'
 import { lookProps, saved } from './look'
 import { motionProps, grid } from './motion'
 import { z } from 'zod'
@@ -29,6 +30,7 @@ export const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.bo
 export const props = z.strictObject({
   ...motionProps,
   ...lookProps,
+  ...cutoutProps,
   start: frame,
   length: frame.min(1),
   offset: frame,

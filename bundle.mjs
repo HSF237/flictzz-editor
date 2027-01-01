@@ -6,6 +6,7 @@ await build({
   bundle: true,
   external: [
     '@fugood/whisper.node',
+    'onnxruntime-node',
     '@techstark/opencv-js',
     'electron',
     'ffmpeg-static',
