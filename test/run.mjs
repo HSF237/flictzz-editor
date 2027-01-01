@@ -4,6 +4,7 @@ for (const [suite, folder] of [
   ['interactions', 'interactions'],
   ['timing', 'timing'],
   ['mcp', 'mcp'],
+  ['motion', 'motion'],
 ]) {
   execFileSync(process.execPath, ['--import', 'tsx', 'test/' + suite + '.mjs'], {
     stdio: 'inherit',

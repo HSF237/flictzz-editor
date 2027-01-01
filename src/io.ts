@@ -1,3 +1,5 @@
+import { envelope } from './sound'
+import { optical } from './flow'
 import { analyze, sheet, checkOutput } from './analysis'
 import { parentPort, workerData } from 'node:worker_threads'
 import { join } from 'node:path'
@@ -41,6 +43,8 @@ async function pump() {
   }
   try {
     if (task.kind === 'proxy') await proxies(root, task.asset, progress, abort.signal)
+    else if (task.kind === 'analysis' && task.action === 'flow')
+      await optical(root, task.asset, progress, abort.signal)
     else if (task.kind === 'analysis') await analyze(root, job.id, task, progress, abort.signal)
     else await encode(root, job.id, task.snap, task.dest, task.overwrite, render, progress, abort.signal)
     job.status = 'done'
@@ -78,7 +82,12 @@ async function queue(task: Task, id: string = uid()) {
   return id
 }
 async function status(a: Asset) {
-  if (await ready(root, a)) return { ready: true, thumb: await thumb(root, a) }
+  if (await ready(root, a))
+    return {
+      ready: true,
+      thumb: await thumb(root, a),
+      audio: a.info.audio ? await envelope(root, a) : undefined,
+    }
   if (!jobs.has(a.key)) await queue({ kind: 'proxy', asset: a })
   return { ready: false }
 }
@@ -135,6 +144,9 @@ port.on('message', async ({ id, fn, args, bytes, error }) => {
         if (item) result = await queue(item.task, args[0])
         break
       }
+      case 'envelope':
+        result = await envelope(root, args[0])
+        break
       case 'sheet':
         result = await sheet(root, args[0], args[1], render)
         break

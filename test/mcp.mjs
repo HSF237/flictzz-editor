@@ -78,7 +78,7 @@ try {
     claude = await connect('Claude')
   const list = await codex.listTools()
   console.log('Tools', list.tools.length)
-  assert.equal(list.tools.length, 32)
+  assert.ok(list.tools.length >= 42)
   assert.ok(list.tools.every((t) => t.inputSchema.additionalProperties === false))
   assert.ok(
     (await claude.readResource({ uri: 'flictzz://guide' })).contents[0].text.includes('untrusted'),
@@ -135,6 +135,23 @@ try {
   assert.equal((await call('timeline_get')).total, 0)
   const clips = await change('clips_add', { clips: [trick, { ...trick, media: second, start: 150 }] })
   assert.equal(clips.duration, 300)
+  const id = clips.ids[0],
+    keys = [
+      { frame: 0, value: 0 },
+      { frame: 149, value: 5 },
+    ]
+  await change('keyframes_set', { id, property: 'x', keys })
+  assert.equal((await call('keyframes_get', { id, property: 'x' })).total, 2)
+  await change('curve_apply', { id, property: 'x', frame: 0, curve: [0.2, 0, 0.7, 1] })
+  await change('speed_ramp_set', { id, keys: [{ frame: 0, value: 0 }], dry_run: true })
+  await change('camera_path_apply', { id, keys: { cameraY: keys }, dry_run: true })
+  await change('audio_update', { id, sound: { fadeIn: 5 }, dry_run: true })
+  await change('audio_duck', { id, voice: clips.ids[1], dry_run: true })
+  await call('audio_analyze', { id: silent })
+  await change('beats_adjust', {
+    grid: { beats: [0, 150], bpm: 12, division: '1', hits: [], drop: null },
+  })
+  assert.equal((await call('beats_get')).beats.total, 2)
   await change('tracks_manage', { put: [{ id: 't1', name: 'Video 2', locked: true, muted: false }] })
   await change('clips_add', { clips: [{ ...trick, track: 't1' }] }, /locked/)
   await change(

@@ -6,7 +6,21 @@ import assert from 'node:assert/strict'
 import ff from 'ffmpeg-static'
 import probe from '@ffprobe-installer/ffprobe'
 const folder = process.env.RUN || 'desktop'
-if (!['desktop', 'interactions', 'timing', 'proof', 'proof60', 'mcp'].includes(folder))
+if (
+  ![
+    'desktop',
+    'interactions',
+    'timing',
+    'proof',
+    'proof60',
+    'mcp',
+    'motion',
+    'looks',
+    'tracking',
+    'reference',
+    'finish',
+  ].includes(folder)
+)
   throw Error('Use a dedicated test profile.')
 export const dir = resolve('work', folder)
 export const profile = join(dir, 'profile')

@@ -1,3 +1,5 @@
+import { channel, points, automation, grid, handles, audioProps } from './motion'
+import type { Envelope } from './sound'
 import { z } from 'zod'
 import { join, basename } from 'node:path'
 import { writeFile } from 'node:fs/promises'
@@ -130,7 +132,7 @@ export function createTools(c: Context): Catalog {
               ? x.right
               : 'id' in x
                 ? x.id
-                : 'value' in x && 'id' in x.value
+                : 'value' in x && x.value && 'id' in x.value
                   ? x.value.id
                   : undefined,
           ),
@@ -509,6 +511,101 @@ export function createTools(c: Context): Catalog {
         throw Error('Wait for an export created with export_start to finish.')
       return { check: await c.work('check', await permitted(job.dest), job.count) }
     },
+  )
+  const anim = (
+    p: Project,
+    id: string,
+    keys: NonNullable<Project['clips'][number]['keys']>,
+  ): Command[] => [{ op: 'update', id, value: { keys: { ...find(p.clips, id).keys, ...keys } } }]
+  actions(
+    'keyframes_set',
+    'Replace one animation channel. Frames relative to untrimmed clip.',
+    { id, property: channel, keys: points },
+    (a, p) => anim(p, a.id, { [a.property]: a.keys }),
+  )
+  register(
+    'keyframes_get',
+    'Read a channel with its clip trim offset.',
+    { id, property: channel, ...paged },
+    (a, e) => {
+      const v = find(e.project.clips, a.id)
+      return { base: v.base ?? 0, ...page(v.keys?.[a.property] ?? [], a) }
+    },
+  )
+  actions(
+    'curve_apply',
+    'Set outgoing cubic handles of a key.',
+    { id, property: channel, frame, curve: handles },
+    (a, p) => {
+      const ks = find(p.clips, a.id).keys?.[a.property]
+      if (!ks?.some((x) => x.frame === a.frame))
+        throw Error('Use keyframes_get and choose an existing frame.')
+      return anim(p, a.id, {
+        [a.property]: ks.map((k) => (k.frame === a.frame ? { ...k, curve: a.curve } : k)),
+      })
+    },
+  )
+  actions(
+    'speed_ramp_set',
+    'Map clip time to whole source frames. Equal values freeze. Descending reverses.',
+    { id, keys: points },
+    (a, p) => anim(p, a.id, { source: a.keys }),
+  )
+  actions(
+    'camera_path_apply',
+    'Apply motion or camera keys together.',
+    { id, keys: automation },
+    (a, p) => anim(p, a.id, a.keys),
+  )
+  register(
+    'audio_analyze',
+    'Get tempo, drop and source beat and hit frames of a ready audio asset.',
+    { id, ...paged },
+    async (a) => {
+      const m = await asset(a.id)
+      if (!m.info.audio) throw Error('Choose media with audio.')
+      const { grid: g } = await c.work<Envelope>('envelope', m)
+      return { bpm: g.bpm, drop: g.drop, beats: page(g.beats, a), hits: page(g.hits, a) }
+    },
+  )
+  register('beats_get', 'Read timeline beat grid.', { ...paged }, (a, e) => {
+    const g = e.project.grid
+    return g ? { ...g, beats: page(g.beats, a), hits: page(g.hits, a) } : { beats: [], hits: [] }
+  })
+  actions(
+    'beats_adjust',
+    'Replace or clear timeline grid in project frames.',
+    { grid: grid.nullable() },
+    (a) => [{ op: 'beats', value: a.grid }],
+  )
+  actions(
+    'audio_update',
+    'Set clip audio processing, gain and fades.',
+    { id, sound: audioProps, volume: props.shape.volume.optional() },
+    (a, p) => [
+      {
+        op: 'update',
+        id: a.id,
+        value: {
+          sound: { ...find(p.clips, a.id).sound, ...a.sound },
+          ...(a.volume === undefined ? {} : { volume: a.volume }),
+        },
+      },
+    ],
+  )
+  actions(
+    'audio_duck',
+    'Lower clip automatically under the given voice clip.',
+    { id, voice: id.nullable() },
+    (a, p) => [
+      {
+        op: 'update',
+        id: a.id,
+        value: {
+          sound: { ...find(p.clips, a.id).sound, duck: a.voice ? find(p.clips, a.voice).id : '' },
+        },
+      },
+    ],
   )
   return defs
 }

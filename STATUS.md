@@ -42,6 +42,11 @@ Test media was generated locally. Electron ran in a virtual display with softwar
 - Current scene search compares downsampled colour layouts. Scores are similarities, not calibrated probabilities. A range preview is a storyboard. Export check covers stream metadata and frame count. Detailed quality checks belong to milestone 7.
 - Checkpoints and job result lookup are session-local. Session undo groups the most recent consecutive edits by the same bridge session. New project creation through MCP requires an empty editor. Save the open project and choose New first. Long analysis tasks checkpoint locally.
 
-## Next
+## Milestone 3 · Motion and sound
 
-Milestones 3–7 remain. They cover motion and sound, looks, cutout and tracking, reference mode and finish.
+- Added a draggable Bézier graph, saved curves, seven motion presets, perspective, movement blur, camera controls, animated source time, reverse, freeze and an optional resumable OpenCV midpoint cache.
+- Added waveform, grid, hits, drop estimate, nudge, subdivisions and cuts from the bin. Gain curves, fades, EQ, compressor, limiter, reverb, granular pitch preservation and ducking run locally.
+- Electron exercised the graph, a preset, half beats and optical flow. The 10-second 120 BPM PCM test measured zero frames of maximum error on 20 onsets. A separate AAC test found frames 0, 30, 60 and 90. The 42-tool MCP run exercised all ten additions, including dry runs, and rendered 300 frames.
+- The timing test uses a pulse train, not a music library. Variable tempos, pitch quality and drop selection still need listening tests. The flow cache uses proxy-size midpoints. Large speed changes can be slow or produce artifacts. Cut to beat uses imported visual items in bin order. Animation covers continuous clip and processing channels, not switches.
+
+Milestones 4–7 follow. The public GitHub repository is HSF237/flictzz-editor. Local fixtures, models and user media are excluded.

@@ -1,6 +1,6 @@
 # Flictzz Editor
 
-A local Windows desktop editor built with Electron, strict TypeScript, React and Vite. This development build covers the foundation and local MCP milestones. Check STATUS.md before using it for a project.
+A local Windows desktop editor built with Electron, strict TypeScript, React and Vite. This development build includes keyframe animation, speed ramps, beat grids, audio processing and live MCP editing. Check STATUS.md before using it for a project.
 
 ## Quick start
 

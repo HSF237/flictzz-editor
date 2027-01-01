@@ -36,6 +36,7 @@ let caps: Caps | undefined,
   versionsList: string[] = []
 const access: Access = { folders: [], edit: { Claude: false, Codex: false }, model: '' }
 let ai: Awaited<ReturnType<typeof startServer>> | undefined, tested: boolean | undefined
+let audio: State['audio'] = {}
 const jobs = new Map<string, Job>()
 const waits = new Map<string, { ok: (value: any) => void; fail: (e: Error) => void }>()
 function work<T>(fn: string, ...args: unknown[]): Promise<T> {
@@ -64,6 +65,7 @@ function state(): State {
     ready,
     missing,
     thumbs,
+    audio,
     versions: versionsList,
     ai: {
       running: !!ai?.server.listening,
@@ -88,14 +90,19 @@ async function refresh() {
   const a: Snapshot['assets'] = {},
     ok: string[] = [],
     lost: string[] = [],
+    envelopes: State['audio'] = {},
     images: State['thumbs'] = {}
   for (const m of current.media) {
     try {
       const item = await asset(m, source(base, m.path), current.rate)
       a[m.id] = item
-      const s = await work<{ ready: boolean; thumb?: string }>('status', item)
+      const s = await work<{ ready: boolean; thumb?: string; audio?: import('./sound').Envelope }>(
+        'status',
+        item,
+      )
       if (s.ready) {
         ok.push(m.id)
+        if (s.audio) envelopes[m.id] = s.audio
         if (s.thumb) images[m.id] = s.thumb
       }
     } catch {
@@ -114,6 +121,7 @@ async function refresh() {
   ready = ok
   missing = lost
   thumbs = images
+  audio = envelopes
   emit()
 }
 let refreshed: ReturnType<typeof setTimeout>
@@ -266,6 +274,13 @@ async function handle(req: Request) {
       access.edit = { Claude: false, Codex: false }
       access.folders = []
       return
+    case 'flow': {
+      const a = assets[req.id]
+      if (!a || a.info.kind !== 'video' || !ready.includes(req.id))
+        throw Error('Choose a video with a finished proxy.')
+      await work('queue', { kind: 'analysis', action: 'flow', asset: a })
+      return
+    }
     case 'state':
       return
     case 'new':

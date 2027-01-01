@@ -1,3 +1,4 @@
+import { motionProps, grid } from './motion'
 import { z } from 'zod'
 
 export const id = z
@@ -25,6 +26,7 @@ export const media = z.strictObject({
 })
 export const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.boolean() })
 export const props = z.strictObject({
+  ...motionProps,
   start: frame,
   length: frame.min(1),
   offset: frame,
@@ -40,6 +42,7 @@ export const clip = props.extend({ id, media: id })
 export const marker = z.strictObject({ id, frame, label: name })
 const schema = settings.extend({
   version: z.literal(1),
+  grid: grid.optional(),
   tracks: z.array(track).min(1),
   media: z.array(media),
   clips: z.array(clip),
@@ -50,6 +53,7 @@ export type Clip = z.infer<typeof clip>
 export type Media = z.infer<typeof media>
 export type Rate = Project['rate']
 export const command = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('beats'), value: grid.nullable() }),
   z.strictObject({ op: z.literal('settings'), value: settings.partial() }),
   z.strictObject({ op: z.literal('import'), value: media }),
   z.strictObject({ op: z.literal('relink'), id, value: media }),
@@ -133,7 +137,9 @@ export function validate(raw: unknown) {
   for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
     const m = find(p.media, c.media)
     find(p.tracks, c.track)
-    if (m.kind !== 'image' && c.offset + c.length > m.frames)
+    if (c.keys?.source?.some((k) => !Number.isInteger(k.value) || k.value < 0 || k.value >= m.frames))
+      throw Error('Source keyframes must be whole frames within the source.')
+    if (m.kind !== 'image' && !c.keys?.source?.length && c.offset + c.length > m.frames)
       throw Error('Clip extends past its source. Shorten the clip.')
     if (c.start < (ends.get(c.track) ?? 0))
       throw Error('Clips overlap. Choose another track or an empty interval.')
@@ -147,6 +153,9 @@ function unlocked(p: Project, id: string) {
 }
 function apply(p: Project, a: Command) {
   switch (a.op) {
+    case 'beats':
+      p.grid = a.value ?? undefined
+      return
     case 'settings':
       if (a.value.rate && a.value.rate !== p.rate && p.media.length)
         throw Error('Choose the project rate before importing media.')
@@ -192,6 +201,14 @@ function apply(p: Project, a: Command) {
   switch (a.op) {
     case 'update':
       if (a.value.track) unlocked(p, a.value.track)
+      if (
+        c.keys &&
+        a.value.base === undefined &&
+        a.value.start !== undefined &&
+        a.value.offset !== undefined &&
+        a.value.offset - c.offset === a.value.start - c.start
+      )
+        c.base = Math.max(0, (c.base ?? 0) + a.value.start - c.start)
       Object.assign(c, a.value)
       return
     case 'replace':
@@ -205,7 +222,14 @@ function apply(p: Project, a: Command) {
     case 'split': {
       const n = a.at - c.start
       if (n <= 0 || n >= c.length) throw Error('Move the playhead inside the clip.')
-      p.clips.push({ ...c, id: a.right, start: a.at, length: c.length - n, offset: c.offset + n })
+      p.clips.push({
+        ...c,
+        ...(c.keys ? { base: (c.base ?? 0) + n } : {}),
+        id: a.right,
+        start: a.at,
+        length: c.length - n,
+        offset: c.offset + n,
+      })
       c.length = n
     }
   }

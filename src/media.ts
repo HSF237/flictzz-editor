@@ -1,3 +1,5 @@
+import { advancedMix } from './sound'
+import { value, clamp } from './motion'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createHash } from 'node:crypto'
@@ -192,6 +194,7 @@ export async function thumb(root: string, a: Asset) {
 }
 // Absolute sample boundaries keep the fractional frame rates exact at edits.
 export async function mix(root: string, { p, assets }: Snapshot, f: number, count: number) {
+  if (p.clips.some((c) => c.keys || c.sound)) return advancedMix(root, { p, assets }, f, count)
   const sample = (frame: number) => samples(p.rate, frame)
   const out = new Float32Array((sample(f + count) - sample(f)) * 2)
   for (const c of p.clips) {
@@ -297,7 +300,16 @@ export class Pictures {
       const a = assets[clip.media]
       if (!a) throw Error('Missing media. Relink it in the bin.')
       const { width: w, height: h, kind } = a.info,
-        src = kind === 'image' ? 0 : clip.offset + f - clip.start
+        time = kind === 'image' ? 0 : clamp(value(clip, 'source', f), 0, a.info.frames - 1),
+        src = Math.round(time)
+      if (clip.smooth && Math.abs(time - src) > 0.25) {
+        const i = Math.floor(time),
+          path = join(part(root, a, i), (i % chunk) + '.png.flow')
+        if (await exists(path)) {
+          result.push({ clip, w, h, encoded: true, bytes: await readFile(path) })
+          continue
+        }
+      }
       if (mode !== 'full') {
         const bytes = await readFile(join(part(root, a, src), (src % chunk) + '.png'))
         result.push({ clip, w, h, encoded: true, bytes })
@@ -324,6 +336,7 @@ export class Pictures {
     const scale = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
     return {
       ratio: scale,
+      frame: f,
       width: Math.ceil(p.width / scale),
       height: Math.ceil(p.height / scale),
       layers: result,
@@ -414,7 +427,9 @@ export async function encode(
               picture.layers.every((l, k) => {
                 const old = previous!.layers[k]
                 return (
-                  old.clip === l.clip && (l.bytes === old.bytes || isDeepStrictEqual(l.bytes, old.bytes))
+                  !l.clip.keys &&
+                  old.clip === l.clip &&
+                  (l.bytes === old.bytes || isDeepStrictEqual(l.bytes, old.bytes))
                 )
               })
             const pixels: Uint8Array = same && last ? last : await render(picture)

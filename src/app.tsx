@@ -1,3 +1,5 @@
+import { MotionPanel } from './MotionPanel'
+import { insert, local, value, type Channel } from './motion'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import {
@@ -578,11 +580,41 @@ function App({ initial }: { initial: State }) {
           </div>
           <div className="properties">
             {single && source ? (
-              <div key={single.id}>
+              <div
+                key={single.id}
+                onContextMenu={(e) => {
+                  const label =
+                    (e.target as HTMLElement)
+                      .closest('label')
+                      ?.querySelector('input')
+                      ?.getAttribute('aria-label') ?? ''
+                  const ch = (
+                    {
+                      'Position X': 'x',
+                      'Position Y': 'y',
+                      Scale: 'scale',
+                      Rotation: 'rotation',
+                      Opacity: 'opacity',
+                      Volume: 'volume',
+                    } as Record<string, Channel>
+                  )[label]
+                  if (!ch) return
+                  e.preventDefault()
+                  const frame = local(single, f)
+                  if (frame < 0 || f >= end(single)) return warn('Move inside the clip first.')
+                  patch({
+                    keys: {
+                      ...single.keys,
+                      [ch]: insert(single.keys?.[ch], { frame, value: value(single, ch, f) }),
+                    },
+                  })
+                }}
+              >
                 <div className="identity">
                   <Film />
                   <strong>{source.name}</strong>
                 </div>
+                <MotionPanel {...{ s, c: single, f, seek, edit, patch, call, warn, snap }} />
                 <h3>Transform</h3>
                 <Field
                   name="Position X"

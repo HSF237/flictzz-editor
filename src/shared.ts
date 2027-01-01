@@ -2,7 +2,7 @@ import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
 export type Layer = { clip: Clip; w: number; h: number; encoded: boolean; bytes: Uint8Array }
-export type Picture = { ratio: number; width: number; height: number; layers: Layer[] }
+export type Picture = { frame?: number; ratio: number; width: number; height: number; layers: Layer[] }
 export type Job = {
   id: string
   name: string
@@ -13,7 +13,7 @@ export type Job = {
 }
 export type Analysis = {
   kind: 'analysis'
-  action: 'shots' | 'match' | 'transcribe'
+  action: 'shots' | 'match' | 'transcribe' | 'flow'
   asset: Asset
   threshold?: number
   reference?: Asset
@@ -39,6 +39,7 @@ export type State = {
   missing: string[]
   jobs: Job[]
   ready: string[]
+  audio: Record<string, import('./sound').Envelope>
   thumbs: Record<string, string>
   caps?: Caps
   versions: string[]
@@ -56,6 +57,7 @@ export type Request =
   | { type: 'approve' | 'testAI' | 'model' | 'disconnect' }
   | { type: 'permit'; agent: 'Codex' | 'Claude'; edit: boolean }
   | { type: 'revoke'; path: string }
+  | { type: 'flow'; id: string }
   | { type: 'edit'; commands: Command[]; revision: number }
   | { type: 'undo' | 'redo'; revision: number; session?: boolean }
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }

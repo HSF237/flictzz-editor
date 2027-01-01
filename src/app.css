@@ -705,3 +705,44 @@ footer svg.lucide {
   font-size: 13px;
   color: #e9ebef;
 }
+.tools {
+  margin: 12px 0;
+  font-size: 12px;
+  border-top: 1px solid var(--stroke);
+  padding: 10px 0 0;
+}
+.tools summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0 9px;
+  color: #e5e7ed;
+}
+.tools[open] summary {
+  color: #ff8067;
+}
+.toolrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.toolrow button,
+.tools button {
+  background: #2a2d32;
+  font-size: 11px;
+  min-height: 25px;
+}
+.toolrow input,
+.toolrow select {
+  flex: 1;
+  min-width: 44px;
+}
+.graph {
+  background: #111315;
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 5px;
+  margin-top: 8px;
+}

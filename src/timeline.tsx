@@ -1,3 +1,4 @@
+import { snapPoints, value } from './motion'
 import { useRef, useEffect, useState, type PointerEvent } from 'react'
 import { end, fps, timecode, duration, find, type Command, type Clip, type Project } from './model'
 import type { State } from './shared'
@@ -145,6 +146,12 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
             g.globalAlpha = 1
           }
         }
+        const wave = s.audio[m.id]?.wave
+        if (wave)
+          for (let dx = Math.max(0, Math.floor(left - x)); dx < Math.min(w - x, cw); dx += 2) {
+            const peak = (wave[Math.round(value(c, 'source', c.start + dx / step))] ?? 0) / 255
+            rect(x + dx, sy + 32 - peak * 12, 1, 1 + peak * 24, '#d4e6e4')
+          }
         text(m.name, Math.max(x + 7, left + 4), sy + 12, '#f0f1f4')
         if (active) {
           g.strokeStyle = '#ff7359'
@@ -179,6 +186,12 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         text(timecode(n, p.rate).slice(3), x + 4, 15)
         for (let j = 0; j < 5; j++)
           rect(Math.round(x + (j * interval * step) / 5), j ? 27 : 22, 1, j ? 5 : 10, '#565a63')
+      }
+      for (const t of snapPoints(p.grid)) {
+        const x = startX(t)
+        if (x < left || x > w) continue
+        rect(x, top - 6, 1, h, p.grid?.hits.includes(t) ? '#ff7a545f' : '#efe7d629')
+        if (t === p.grid?.drop) text('DROP', x + 3, 27, '#ff745b')
       }
       for (const m of p.markers) {
         const x = startX(m.frame)
@@ -264,6 +277,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
       const points = [
         0,
         f,
+        ...snapPoints(p.grid),
         ...p.markers.map((m) => m.frame),
         ...p.clips.filter((c) => !d.clips.includes(c)).flatMap((c) => [c.start, end(c)]),
       ]
