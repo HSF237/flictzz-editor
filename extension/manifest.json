@@ -1,0 +1,13 @@
+{
+  "manifest_version": "0.3",
+  "name": "flictzz-editor",
+  "display_name": "Flictzz Editor",
+  "version": "0.2.0",
+  "description": "Inspect and edit the open Flictzz timeline through its local permission controls.",
+  "author": { "name": "Flictzz" },
+  "server": {
+    "type": "node",
+    "entry_point": "bridge.cjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/bridge.cjs", "Claude"] }
+  }
+}

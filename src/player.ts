@@ -69,6 +69,8 @@ export class Player {
       if (this.playing && performance.now() - start > 40 && this.current === 'half')
         this.current = 'quarter'
     } catch (e) {
+      // A live edit invalidates an outstanding read. The corresponding state event requests a new frame.
+      if (String(e).includes('Stale revision')) return
       if (token === this.generation) {
         this.stop()
         this.error(e)

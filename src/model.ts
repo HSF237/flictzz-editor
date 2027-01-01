@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
-const id = z
+export const id = z
   .string()
   .regex(/^[\w-]{1,80}$/)
   .refine((v) => !(v in Object.prototype), 'Use a unique non-reserved ID.')
-const frame = z.int().min(0).max(100_000_000)
+export const frame = z.int().min(0).max(100_000_000)
 const name = z.string().trim().min(1).max(255)
 const rate = z.enum(['24000/1001', '25/1', '30/1', '60/1'])
 const size = z.int().min(16).max(4096).multipleOf(2)
@@ -23,8 +23,8 @@ export const media = z.strictObject({
   audio: z.boolean(),
   kind: z.enum(['video', 'image', 'audio']),
 })
-const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.boolean() })
-const props = z.strictObject({
+export const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.boolean() })
+export const props = z.strictObject({
   start: frame,
   length: frame.min(1),
   offset: frame,
@@ -36,8 +36,8 @@ const props = z.strictObject({
   opacity: z.number().min(0).max(1),
   volume: z.number().min(0).max(4),
 })
-const clip = props.extend({ id, media: id })
-const marker = z.strictObject({ id, frame, label: name })
+export const clip = props.extend({ id, media: id })
+export const marker = z.strictObject({ id, frame, label: name })
 const schema = settings.extend({
   version: z.literal(1),
   tracks: z.array(track).min(1),
@@ -247,6 +247,13 @@ export class Editor {
       this.record(label, actor, session)
     }
     return after
+  }
+  restore(p: Project, actor: string, session: string, label: string) {
+    const after = validate(p)
+    this.past.push({ before: this.project, after, actor, session, label })
+    this.future = []
+    this.project = after
+    this.record(label, actor, session)
   }
   travel(
     dir: 'undo' | 'redo',

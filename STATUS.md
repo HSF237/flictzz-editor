@@ -18,7 +18,7 @@ Test media was generated locally. Electron ran in a virtual display with softwar
 | Strict build and five automated unit/media checks | Passed |
 | 200 randomized property edits followed by 200 undos and redos | Original project and edited project recovered exactly |
 | Rotated, odd-size, silent VFR video, image and mono audio | Imported. Interrupted proxy reused its completed piece |
-| 50 independent imports including 3840 × 2160 | Passed. Node test process RSS increased 2.0 MiB in the latest run. This is a bounded check, not a leak proof |
+| 50 independent imports including 3840 × 2160 | Passed. Node test process RSS increased 4.0 MiB in the milestone 2 test run. This is a bounded check, not a leak proof |
 | 1080 × 1080 full preview against decoded MP4 | SSIM 0.983207 at frame 1. 60 frames in file |
 | First white frame at 24000/1001, 25, 30 and 60 fps | Exactly 1348 in four decoded 128 × 72 fixtures. The 60 fps fixture used variable input timestamps |
 | SIGKILL while exporting and automatic restart | Reopened Electron and resumed the 60 fps export. 2232 frames, 37.200 s audio and video. Test pulse at sample 1780000 had zero samples of offset |
@@ -33,6 +33,15 @@ Test media was generated locally. Electron ran in a virtual display with softwar
 - Project paths require media on the same drive. Rate locks after import. The timeline has basic cross-media tracks. Advanced edit modes, nesting, custom shortcuts, text and effects are pending. CTRL+K lists current actions.
 - Development source distribution only. No Windows installer or signing test.
 
+## Milestone 2 · MCP
+
+- Implemented 32 tools across Project, Media, Timeline, See and Export. Local HTTP listener with random per-client tokens, a Node stdio bridge, folder allowlist, edit grants, authenticated ping and built-in guide. The Claude extension passed manifest validation and archive inspection.
+- Two local clients using the official MCP SDK connected over stdio. The generated test edit exported 300 frames at 30 fps, exactly 10 seconds. Tool outputs included real numbered PNG frames and contact sheets. Tests rejected a bad token, an invalid schema, a stale revision, a locked track, an escaping link, an unapproved path and an ungranted edit. One of two competing edits succeeded and the stale edit was rejected. The rerun also tested an actual job cancellation and whole-session undo and redo.
+- The OpenCV proxy comparison detected the generated cut at frame 15 and ranked the identical test scene at 1.0. The local whisper.cpp CPU model loaded and produced no segments for silence. Speech recognition accuracy still needs a spoken sample.
+- Only SDK clients were run here. The Claude Desktop and Codex apps have not been installed or tested on Windows. The loopback endpoint is for the supplied stdio bridge. Connect through the bridge. See CONNECT.md.
+- Current scene search compares downsampled colour layouts. Scores are similarities, not calibrated probabilities. A range preview is a storyboard. Export check covers stream metadata and frame count. Detailed quality checks belong to milestone 7.
+- Checkpoints and job result lookup are session-local. Session undo groups the most recent consecutive edits by the same bridge session. New project creation through MCP requires an empty editor. Save the open project and choose New first. Long analysis tasks checkpoint locally.
+
 ## Next
 
-Milestone 2 is MCP. Milestones 3–7 cover animation and audio, looks, cutouts and tracking, reference mode and finish.
+Milestones 3–7 remain. They cover motion and sound, looks, cutout and tracking, reference mode and finish.

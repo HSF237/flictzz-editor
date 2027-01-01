@@ -1,6 +1,6 @@
 # Flictzz Editor
 
-A local Windows desktop editor built with Electron, strict TypeScript, React and Vite. This development build covers the foundation milestone. Check STATUS.md before using it for a project.
+A local Windows desktop editor built with Electron, strict TypeScript, React and Vite. This development build covers the foundation and local MCP milestones. Check STATUS.md before using it for a project.
 
 ## Quick start
 
@@ -11,6 +11,10 @@ A local Windows desktop editor built with Electron, strict TypeScript, React and
 5. Select a clip, hold Shift to add more, drag to move and pull an edge to trim. S splits, M marks, N toggles snapping, Alt temporarily bypasses snapping, Shift+Delete closes a gap on the affected track. Ctrl+Z undoes. Ctrl+Shift+Z redoes.
 6. Change position, scale, angle, opacity, gain or timing in Properties. Enter maths such as 100/2, drag a value, or double-click to reset. Press Ctrl+K to find actions and save panel sizes.
 7. Ctrl+S saves. Ctrl+E exports an H.264 MP4 from a snapshot, with AAC if a clip has sound. Watch Jobs for results. Restart after an interruption to resume. Keep the original files unchanged. If a file moves, click Relink in the media bin. Ctrl+H opens recovery versions.
+
+## Live agent editing
+
+Use **AI** in the header. See [CONNECT.md](CONNECT.md) for the included Claude Desktop extension and one-line Codex setup. Folder and edit permissions are granted separately. Tests use two local SDK clients, without contacting a hosted AI service.
 
 ## Run from source
 

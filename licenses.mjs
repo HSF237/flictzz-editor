@@ -18,7 +18,9 @@ Electron contains Chromium, Node and third-party components. Retain the Electron
 
 FFmpeg and ffprobe run as separate programs. The installed Linux FFmpeg binary carries a GPLv3 notice. The Windows helper package for ffprobe declares GPL-3.0. The actual Windows binaries, build flags, notices, corresponding sources and redistribution requirements must be checked before publishing an installer. This source archive contains no binary distributions.
 
-No model, font, song, sample or other media is bundled. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
+The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.cpp) is listed as MIT, SHA-256 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f. The whisper.cpp binding is MIT. OpenCV 4.12 is Apache-2.0, with its npm wrapper listed below. The MCPB packaging CLI (@anthropic-ai/mcpb 2.1.2, MIT) is used for development only. The bundled extension contains this project's own Node bridge and manifest.
+
+No model, font, song, sample or other media is bundled in the app. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
 
 | Package and version | Declared licence |
 | --- | --- |

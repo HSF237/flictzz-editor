@@ -249,6 +249,7 @@ function App({ initial }: { initial: State }) {
     ['Ripple delete', 'Shift+Delete', () => remove(true)],
     ['Toggle snapping', 'N', () => setSnap(!snap)],
     ['Add track', 'Ctrl+T', track],
+    ['Connect an AI', '', () => setModal('Connect an AI')],
     ['History & recovery', 'Ctrl+H', () => setModal('History')],
     ['Background jobs', 'Ctrl+J', () => setModal('Jobs')],
     [
@@ -374,6 +375,10 @@ function App({ initial }: { initial: State }) {
         >
           <Search />
           Ctrl K
+        </Btn>
+        <Btn label="Connect an AI" on={() => setModal('Connect an AI')}>
+          <Keys />
+          AI
         </Btn>
         <Btn label="History" on={() => setModal('History')}>
           <History />
@@ -896,9 +901,78 @@ function App({ initial }: { initial: State }) {
                   ))}
                 </>
               )}
+              {modal === 'Connect an AI' && s.ai && (
+                <div className="connect">
+                  <div className="line">
+                    <strong>
+                      <b className={'signal ' + (s.ai.running ? 'live' : '')} />
+                      {s.ai.running ? 'Local server running' : 'Server unavailable'}
+                    </strong>
+                    <button className="outline" onClick={() => call({ type: 'testAI' })}>
+                      Test connection
+                    </button>
+                  </div>
+                  {s.ai.tested != null && (
+                    <p>
+                      {s.ai.tested
+                        ? 'Authenticated local ping passed.'
+                        : 'Ping failed. Restart the editor.'}
+                    </p>
+                  )}
+                  <h3>Access this session</h3>
+                  {(['Claude', 'Codex'] as const).map((agent) => (
+                    <div className="line" key={agent}>
+                      {agent}
+                      <select
+                        aria-label={agent + ' permission'}
+                        value={s.ai!.edit[agent] ? 'edit' : 'suggest'}
+                        onChange={(e) =>
+                          call({ type: 'permit', agent, edit: e.target.value === 'edit' })
+                        }
+                      >
+                        <option value="suggest">Suggest only</option>
+                        <option value="edit">Can edit</option>
+                      </select>
+                    </div>
+                  ))}
+                  <p>
+                    Suggest only allows inspection and dry runs. Approved media can be returned to the
+                    client as images or text. Keep private folders out of the list.
+                  </p>
+                  {s.ai.folders.map((path) => (
+                    <div key={path} className="line">
+                      {path}
+                      <button onClick={() => call({ type: 'revoke', path })}>Remove</button>
+                    </div>
+                  ))}
+                  <button className="outline" onClick={() => call({ type: 'approve' })}>
+                    Approve folder
+                  </button>
+                  <button onClick={() => call({ type: 'disconnect' })}>Reset access</button>
+                  <h3>Setup</h3>
+                  <p>
+                    Install Flictzz.mcpb in Claude Desktop. For Codex, run this command in a terminal.
+                  </p>
+                  <code>{s.ai.codex}</code>
+                  <div className="line">
+                    Speech model
+                    <button className="outline" onClick={() => call({ type: 'model' })}>
+                      {s.ai.model || 'Choose GGML model'}
+                    </button>
+                  </div>
+                </div>
+              )}
               {modal === 'History' && (
                 <>
                   <h3>Changes</h3>
+                  {s.sessionUndo && (
+                    <button
+                      className="outline"
+                      onClick={() => call({ type: 'undo', revision, session: true })}
+                    >
+                      Undo latest agent session
+                    </button>
+                  )}
                   {!s.history.length && <p>Changes in this session will appear here.</p>}
                   {[...s.history].reverse().map((h) => (
                     <div className="line" key={h.revision}>

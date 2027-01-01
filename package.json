@@ -1,6 +1,6 @@
 {
   "name": "flictzz-editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "build/main.cjs",
@@ -12,7 +12,11 @@
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@fugood/whisper.node": "^1.2.0-rc.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@techstark/opencv-js": "^4.12.0-release.1",
     "@types/node": "^24.19.5",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "electron": "^39.2.7",
@@ -20,6 +24,7 @@
     "ffmpeg-static": "^5.3.0",
     "lucide-react": "^1.98.0",
     "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

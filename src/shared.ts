@@ -11,12 +11,25 @@ export type Job = {
   error?: string
   eta?: number
 }
+export type Analysis = {
+  kind: 'analysis'
+  action: 'shots' | 'match' | 'transcribe'
+  asset: Asset
+  threshold?: number
+  reference?: Asset
+  frame?: number
+  model?: string
+  language?: string
+}
 export type Task =
-  { kind: 'proxy'; asset: Asset } | { kind: 'export'; snap: Snapshot; dest: string; overwrite: boolean }
+  | Analysis
+  | { kind: 'proxy'; asset: Asset }
+  | { kind: 'export'; snap: Snapshot; dest: string; overwrite: boolean }
 export type Caps = { cpu: string; ram: number; cuda: boolean; encoder: string }
 export type State = {
   p: Project
   revision: number
+  sessionUndo: boolean
   undo: boolean
   redo: boolean
   history: { actor: string; label: string; revision: number }[]
@@ -29,8 +42,20 @@ export type State = {
   thumbs: Record<string, string>
   caps?: Caps
   versions: string[]
+  ai?: {
+    running: boolean
+    folders: string[]
+    codex: string
+    model: string
+    edit: { Claude: boolean; Codex: boolean }
+    tested?: boolean
+    connected: string[]
+  }
 }
 export type Request =
+  | { type: 'approve' | 'testAI' | 'model' | 'disconnect' }
+  | { type: 'permit'; agent: 'Codex' | 'Claude'; edit: boolean }
+  | { type: 'revoke'; path: string }
   | { type: 'edit'; commands: Command[]; revision: number }
   | { type: 'undo' | 'redo'; revision: number; session?: boolean }
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }

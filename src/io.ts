@@ -1,3 +1,4 @@
+import { analyze, sheet, checkOutput } from './analysis'
 import { parentPort, workerData } from 'node:worker_threads'
 import { join } from 'node:path'
 import { mkdir, readdir, rm } from 'node:fs/promises'
@@ -40,6 +41,7 @@ async function pump() {
   }
   try {
     if (task.kind === 'proxy') await proxies(root, task.asset, progress, abort.signal)
+    else if (task.kind === 'analysis') await analyze(root, job.id, task, progress, abort.signal)
     else await encode(root, job.id, task.snap, task.dest, task.overwrite, render, progress, abort.signal)
     job.status = 'done'
     job.progress = 1
@@ -60,7 +62,12 @@ async function queue(task: Task, id: string = uid()) {
   if (existing && ['running', 'queued'].includes(existing.job.status)) return id
   const job: Job = {
     id,
-    name: task.kind === 'proxy' ? 'Proxy · ' + task.asset.info.name : 'Export · ' + task.snap.p.name,
+    name:
+      task.kind === 'analysis'
+        ? task.action + ' · ' + task.asset.info.name
+        : task.kind === 'proxy'
+          ? 'Proxy · ' + task.asset.info.name
+          : 'Export · ' + task.snap.p.name,
     progress: 0,
     status: 'queued',
   }
@@ -128,6 +135,12 @@ port.on('message', async ({ id, fn, args, bytes, error }) => {
         if (item) result = await queue(item.task, args[0])
         break
       }
+      case 'sheet':
+        result = await sheet(root, args[0], args[1], render)
+        break
+      case 'check':
+        result = await checkOutput(args[0], args[1])
+        break
       case 'mix':
         result = await mix(root, args[0], args[1], args[2])
         break

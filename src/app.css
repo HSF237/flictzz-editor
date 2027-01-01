@@ -680,3 +680,28 @@ footer svg.lucide {
     display: none;
   }
 }
+.connect code {
+  user-select: text;
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: #141519;
+  padding: 10px;
+  border-radius: 4px;
+  margin: 8px 0 12px;
+}
+.connect .signal {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: #91969e;
+}
+.connect .live {
+  background: var(--accent);
+}
+.connect strong {
+  font-size: 13px;
+  color: #e9ebef;
+}

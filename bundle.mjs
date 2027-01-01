@@ -4,7 +4,13 @@ await build({
   platform: 'node',
   target: 'node22',
   bundle: true,
-  external: ['electron', 'ffmpeg-static', '@ffprobe-installer/ffprobe'],
+  external: [
+    '@fugood/whisper.node',
+    '@techstark/opencv-js',
+    'electron',
+    'ffmpeg-static',
+    '@ffprobe-installer/ffprobe',
+  ],
   outdir: 'build',
   outExtension: { '.js': '.cjs' },
 })

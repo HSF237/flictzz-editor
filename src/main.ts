@@ -1,3 +1,6 @@
+import { createTools, type Access } from './tools'
+import { startServer, clients } from './transport'
+import { writeFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain as ipc, Menu } from 'electron'
 import { Worker } from 'node:worker_threads'
 import { join, basename, resolve, dirname } from 'node:path'
@@ -31,6 +34,8 @@ let caps: Caps | undefined,
   missing: string[] = [],
   thumbs: State['thumbs'] = {},
   versionsList: string[] = []
+const access: Access = { folders: [], edit: { Claude: false, Codex: false }, model: '' }
+let ai: Awaited<ReturnType<typeof startServer>> | undefined, tested: boolean | undefined
 const jobs = new Map<string, Job>()
 const waits = new Map<string, { ok: (value: any) => void; fail: (e: Error) => void }>()
 function work<T>(fn: string, ...args: unknown[]): Promise<T> {
@@ -47,6 +52,7 @@ function state(): State {
   return {
     p: editor.project,
     revision: editor.revision,
+    sessionUndo: !!editor.past.at(-1)?.session,
     undo: !!editor.past.length,
     redo: !!editor.future.length,
     history: editor.log.slice(-80),
@@ -59,6 +65,18 @@ function state(): State {
     missing,
     thumbs,
     versions: versionsList,
+    ai: {
+      running: !!ai?.server.listening,
+      folders: access.folders,
+      model: basename(access.model),
+      edit: access.edit,
+      tested,
+      codex:
+        'codex mcp add flictzz -- node "' +
+        join(app.getAppPath(), 'extension', 'bridge.cjs') +
+        '" Codex',
+      connected: clients.filter((a) => ai && Date.now() - ai.lastSeen[a] < 60000),
+    },
   }
 }
 function emit() {
@@ -151,7 +169,7 @@ function startIO() {
   })
 }
 async function remember() {
-  await atomic(recovery, { file, named, p: editor.project, dirty })
+  await atomic(recovery, { file, named, p: editor.project, revision: editor.revision, dirty })
 }
 async function switchTo(p: Project, path: string, isNamed: boolean, unsaved = false) {
   const next = new Editor(p)
@@ -168,8 +186,8 @@ async function switchTo(p: Project, path: string, isNamed: boolean, unsaved = fa
   await remember()
   await refresh()
 }
-async function save(as = false) {
-  let path = named ? file : ''
+async function save(as = false, dest?: string) {
+  let path = dest ?? (named ? file : '')
   if (!path || as) {
     const pick = await dialog.showSaveDialog(win, {
       filters: projectFilter,
@@ -181,7 +199,8 @@ async function save(as = false) {
   }
   if (!/\.flz$/i.test(path)) throw Error('Use a .flz filename to save the project.')
   const next = rebase(editor.project, file, path)
-  await atomic(path, next)
+  if (dest) await writeFile(path, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' })
+  else await atomic(path, next)
   if (path !== file) {
     for (const entry of [...editor.past, ...editor.future]) {
       entry.before = rebase(entry.before, file, path)
@@ -214,6 +233,39 @@ function checkReady() {
 }
 async function handle(req: Request) {
   switch (req.type) {
+    case 'approve': {
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Approve media and export folder for agents',
+        properties: ['openDirectory'],
+      })
+      if (!result.canceled) {
+        const path = await realpath(result.filePaths[0])
+        if (!access.folders.includes(path)) access.folders.push(path)
+      }
+      return
+    }
+    case 'revoke':
+      access.folders = access.folders.filter((p) => p !== req.path)
+      return
+    case 'permit':
+      access.edit[req.agent] = req.edit
+      return
+    case 'model': {
+      const picked = await dialog.showOpenDialog(win, {
+        title: 'Choose a local whisper.cpp model',
+        properties: ['openFile'],
+        filters: [{ name: 'GGML model', extensions: ['bin'] }],
+      })
+      if (!picked.canceled) access.model = await realpath(picked.filePaths[0])
+      return
+    }
+    case 'testAI':
+      tested = (await ai?.test()) ?? false
+      return
+    case 'disconnect':
+      access.edit = { Claude: false, Codex: false }
+      access.folders = []
+      return
     case 'state':
       return
     case 'new':
@@ -345,6 +397,7 @@ app.whenReady().then(async () => {
       file = last.file
       named = last.named
       editor = new Editor(last.p)
+      editor.revision = Number.isSafeInteger(last.revision) ? last.revision + 1 : 1
       dirty = recovered = last.dirty
     } catch {
       dialog.showErrorBox('Recovery unavailable', 'Use History to restore an autosave.')
@@ -370,6 +423,32 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   startIO()
+  const catalog = createTools({
+    root,
+    editor: () => editor,
+    access,
+    file: () => file,
+    snapshot,
+    ready: () => ready,
+    jobs,
+    serial,
+    changed: async (refreshFiles, mark = true) => {
+      if (mark) dirty = true
+      await remember()
+      if (refreshFiles) await refresh()
+      emit()
+    },
+    save: async (dest) => {
+      if (!named && !dest) throw Error('Specify a new approved .flz path.')
+      await save(false, dest)
+    },
+    work,
+  })
+  try {
+    ai = await startServer(catalog)
+  } catch (e) {
+    console.warn('Local MCP unavailable', e)
+  }
   await win.loadFile(join(__dirname, '../dist/index.html'))
   setInterval(
     () =>
@@ -384,6 +463,7 @@ app.whenReady().then(async () => {
   ).unref()
 })
 app.on('window-all-closed', () => {
+  ai?.server.close()
   void io.terminate()
   app.quit()
 })
