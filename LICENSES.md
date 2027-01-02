@@ -14,7 +14,9 @@ The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.
 
 Browser export loads Mediabunny on demand. The optional AAC encoder includes a WebAssembly build of FFmpeg. See [media licenses, sources and rebuild instructions](public/MEDIA-LICENSES.txt).
 
-The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No model or song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
+The browser cutout and depth models are Apache-2.0. Sources and hashes are in public/models/README.md.
+
+The 16 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
 
 | Package and version | Declared licence |
 | --- | --- |
@@ -55,8 +57,10 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | @ffprobe-installer/linux-x64@5.2.0 | GPL-3.0 |
 | @ffprobe-installer/win32-ia32@5.1.0 | GPL-3.0 |
 | @ffprobe-installer/win32-x64@5.1.0 | GPL-3.0 |
+| @fontsource-variable/inter@6.0.3 | OFL-1.1 |
 | @fontsource/anton@6.0.3 | OFL-1.1 |
 | @fontsource/archivo-black@6.0.1 | OFL-1.1 |
+| @fontsource/baloo-2@6.0.3 | OFL-1.1 |
 | @fontsource/barlow-condensed@6.0.3 | OFL-1.1 |
 | @fontsource/bebas-neue@6.0.2 | OFL-1.1 |
 | @fontsource/black-ops-one@6.0.2 | OFL-1.1 |
@@ -88,9 +92,16 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | @hono/node-server@2.2.0 | MIT |
 | @jitsi/rnnoise-wasm@0.2.1 | Apache-2.0 (wrapper), BSD-3-Clause (RNNoise) |
 | @mediabunny/aac-encoder@1.66.8 | MPL-2.0 |
-| @mediapipe/selfie_segmentation@0.1.1675465747 | Apache-2.0 |
-| @mediapipe/tasks-vision@1.5.0 | Apache-2.0 |
 | @modelcontextprotocol/sdk@1.32.3 | MIT |
+| @protobufjs/aspromise@1.1.2 | BSD-3-Clause |
+| @protobufjs/base64@1.1.2 | BSD-3-Clause |
+| @protobufjs/codegen@2.0.5 | BSD-3-Clause |
+| @protobufjs/eventemitter@1.1.1 | BSD-3-Clause |
+| @protobufjs/fetch@1.1.1 | BSD-3-Clause |
+| @protobufjs/float@1.0.2 | BSD-3-Clause |
+| @protobufjs/path@1.1.2 | BSD-3-Clause |
+| @protobufjs/pool@1.1.0 | BSD-3-Clause |
+| @protobufjs/utf8@1.1.2 | BSD-3-Clause |
 | @rollup/rollup-android-arm-eabi@4.71.1 | MIT |
 | @rollup/rollup-android-arm64@4.71.1 | MIT |
 | @rollup/rollup-android-x64@4.71.1 | MIT |
@@ -195,6 +206,7 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | ffmpeg-static@5.3.0 | GPL-3.0-or-later |
 | fft.js@4.0.4 | MIT |
 | finalhandler@2.1.1 | MIT |
+| flatbuffers@25.9.23 | Apache-2.0 |
 | forwarded@0.2.0 | MIT |
 | fresh@2.0.0 | MIT |
 | fs-extra@8.1.0 | MIT |
@@ -209,6 +221,7 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | gopd@1.2.0 | MIT |
 | got@11.8.6 | MIT |
 | graceful-fs@4.2.12 | BlueOak-1.0.0 |
+| guid-typescript@1.0.9 | ISC |
 | has-property-descriptors@1.0.2 | MIT |
 | has-symbols@1.1.0 | MIT |
 | hasown@2.0.4 | MIT |
@@ -231,6 +244,7 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | json-stringify-safe@5.0.1 | ISC |
 | jsonfile@4.0.0 | MIT |
 | keyv@4.5.4 | MIT |
+| long@5.3.2 | Apache-2.0 |
 | lowercase-keys@2.0.0 | MIT |
 | lucide-react@1.98.0 | ISC |
 | matcher@3.0.0 | MIT |
@@ -252,7 +266,9 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | on-finished@2.4.2 | MIT |
 | once@1.4.0 | ISC |
 | onnxruntime-common@1.22.0 | MIT |
+| onnxruntime-common@1.31.1 | MIT |
 | onnxruntime-node@1.22.0 | MIT |
+| onnxruntime-web@1.31.1 | MIT |
 | opentype.js@1.3.4 | MIT |
 | p-cancelable@2.1.1 | MIT |
 | parse-cache-control@1.0.1 | BSD-3-Clause (checked package LICENSE) |
@@ -263,11 +279,13 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | picocolors@1.1.1 | ISC |
 | picomatch@4.0.7 | MIT |
 | pkce-challenge@5.0.2 | MIT |
+| platform@1.3.6 | MIT |
 | playwright-core@1.66.1 | Apache-2.0 |
 | pngjs@7.0.0 | MIT |
 | postcss@8.5.35 | MIT |
 | prettier@3.10.3 | MIT |
 | progress@2.0.3 | MIT |
+| protobufjs@7.6.6 | BSD-3-Clause |
 | proxy-addr@2.0.8 | MIT |
 | pump@3.0.4 | MIT |
 | qs@6.17.2 | BSD-3-Clause |

@@ -40,6 +40,7 @@ export async function quickView(
     clips.some(
       (c) =>
         c.rig ||
+        c.smooth ||
         c.pin?.length ||
         c.green ||
         c.matte ||
@@ -51,6 +52,9 @@ export async function quickView(
         c.effects?.some(
           (fx) =>
             !playing ||
+            fx.react ||
+            (fx.mask && fx.mask !== 'All') ||
+            fx.in !== undefined ||
             !('filter' in CanvasRenderingContext2D.prototype) ||
             !['Saturation', 'Exposure'].includes(fx.type),
         ) ||

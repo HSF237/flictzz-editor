@@ -1,4 +1,4 @@
-import { registerFonts } from './TypeStyles'
+import { registerFonts } from './fontFaces'
 import { useEffect, useState } from 'react'
 import { duration, fps, type Clip, type Project, type Command } from './model'
 import { titles, fonts } from './look'

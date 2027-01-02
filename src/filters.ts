@@ -1,4 +1,5 @@
-import { kinds, transitions } from './look'
+import { isGraph, kinds, transitions, type Fx } from './look'
+import { levelAt } from './react'
 import { interpolate, local } from './motion'
 import type { Clip } from './model'
 export const blendCode = `
@@ -28,7 +29,8 @@ vec3 mode(vec3 b,vec3 s){
 const fs = `#version 300 es
 precision highp float;
 precision highp sampler3D;
-uniform sampler2D src,trail;
+uniform sampler2D src,trail,other,matte,manual;
+uniform int mixMode,only;
 uniform sampler3D cube;
 uniform int op;
 uniform vec3 tint;
@@ -80,6 +82,9 @@ void main(){
  else if(op==36||op==37){vec2 k=op==36?vec2(max(.001,1.-max(0.,a-.8)*5.),max(.002,1.-a*1.25)):vec2(max(.001,1.-a));col=at(.5+q/k);if(op==36)col+=vec4(1.)*smoothstep(.65,.85,a)*(1.-smoothstep(.86,1.,a))*exp(-abs(q.y)*200.);}
  else if(op==40){float n=float(textureSize(cube,0).x);col.rgb=texture(cube,(c.rgb*(n-1.)+.5)/n).rgb;}
  else if(op==41)col.rgb*=tint;
+ else if(op==50){vec2 s=1./vec2(textureSize(src,0));vec3 near=vec3(0.),far=vec3(0.);for(int i=0;i<8;i++){float u=float(i)*.7854;vec2 o=vec2(cos(u),sin(u));near+=at(p+o*s*1.2).rgb;far+=at(p+o*s*6.).rgb;}vec3 d=(c.rgb-near/8.)*2.4+(c.rgb-far/8.)*.7;col.rgb=c.rgb+clamp(d,-.3,.3)*a;}
+ else if(op==29){vec4 o=texture(other,p);vec3 b=mixMode==0?o.rgb:mixMode==1?c.rgb+o.rgb:mixMode==2?1.-(1.-c.rgb)*(1.-o.rgb):mixMode==3?c.rgb*o.rgb:max(c.rgb,o.rgb);col=mix(c,vec4(b,mixMode==0?o.a:max(c.a,o.a)),a);}
+ if(only>0){float m=only==3?texture(manual,p).g:texture(matte,p).r;if(only==2)m=1.-m;col=mix(c,col,smoothstep(.3,.7,m));}
 }`
 export function filters(gl: WebGL2RenderingContext, shader: (t: number, s: string) => WebGLShader) {
   const program = gl.createProgram()!
@@ -99,7 +104,15 @@ export function filters(gl: WebGL2RenderingContext, shader: (t: number, s: strin
     tmp = [gl.createTexture()!, gl.createTexture()!],
     cube = gl.createTexture()
   const dims = [0, 0]
-  return (clip: Clip, f: number, w: number, h: number, tex: WebGLTexture) => {
+  const pool: { tex: WebGLTexture; size: number }[] = []
+  return (
+    clip: Clip,
+    f: number,
+    w: number,
+    h: number,
+    tex: WebGLTexture,
+    masks: { subject: boolean; shape: boolean } = { subject: false, shape: false },
+  ) => {
     const list = clip.effects ?? [],
       tr = clip.transition
     if (!list.length && !tr && !clip.lut && !clip.balance) return
@@ -109,13 +122,17 @@ export function filters(gl: WebGL2RenderingContext, shader: (t: number, s: strin
     gl.viewport(0, 0, w, h)
     gl.uniform1i(uniform('cube'), 2)
     gl.uniform1i(uniform('trail'), 3)
+    gl.uniform1i(uniform('matte'), 4)
+    gl.uniform1i(uniform('manual'), 5)
+    gl.uniform1i(uniform('other'), 12)
+    gl.uniform1i(uniform('only'), 0)
     gl.uniform1f(uniform('t'), f)
     let i = 0,
       prev = tex
-    function run(op: number, a: number, tint: number[], angle = 0) {
-      const next = tmp[i]
+    function run(op: number, a: number, tint: number[], angle = 0, node?: WebGLTexture) {
+      const next = node ?? tmp[i]
       gl.bindTexture(gl.TEXTURE_2D, next)
-      if (dims[i] !== w * 100000 + h) {
+      if (!node && dims[i] !== w * 100000 + h) {
         dims[i] = w * 100000 + h
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -128,7 +145,7 @@ export function filters(gl: WebGL2RenderingContext, shader: (t: number, s: strin
       gl.uniform1f(uniform('angle'), (angle * Math.PI) / 180)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       prev = next
-      i = 1 - i
+      if (!node) i = 1 - i
     }
     if (clip.lut) {
       const { size: n, data } = clip.lut
@@ -152,13 +169,72 @@ export function filters(gl: WebGL2RenderingContext, shader: (t: number, s: strin
       run(40, 1, [1, 1, 1])
     }
     if (clip.balance) run(41, 1, clip.balance)
-    for (const fx of list)
+    const time = local(clip, f)
+    function effect(fx: Fx, node?: WebGLTexture) {
+      const only =
+        fx.mask === 'Subject' && masks.subject
+          ? 1
+          : fx.mask === 'Background' && masks.subject
+            ? 2
+            : fx.mask === 'Shape' && masks.shape
+              ? 3
+              : 0
+      gl.uniform1i(uniform('only'), only)
+      gl.uniform1i(
+        uniform('mixMode'),
+        ['Mix', 'Add', 'Screen', 'Multiply', 'Lighten'].indexOf(fx.mode ?? 'Mix'),
+      )
+      const drive = fx.react ? fx.react.amount * levelAt(fx.react.levels, time) : 0
+      const kind = kinds.options.indexOf(fx.type)
       run(
-        kinds.options.indexOf(fx.type),
-        interpolate(fx.keys, local(clip, f), fx.amount),
+        // 30–41 belong to transitions, LUT and colour matching.
+        kind < 30 ? kind : kind + 20,
+        Math.max(0, Math.min(1, interpolate(fx.keys, time, fx.amount) + drive)),
         [1, 3, 5].map((n) => parseInt((fx.colour ?? '#ff8742').slice(n, n + 2), 16) / 255),
         fx.angle,
+        node,
       )
+    }
+    if (!isGraph(list)) for (const fx of list) effect(fx)
+    else {
+      // Keep every used node's image. Later nodes may read any of them.
+      const root = prev,
+        marked = list.findLastIndex((x) => x.out),
+        last = marked < 0 ? list.length - 1 : marked,
+        used = new Set<number>()
+      const visit = (n: number) => {
+        if (n < 0 || used.has(n)) return
+        used.add(n)
+        visit(list[n].in ?? n - 1)
+        if (list[n].type === 'Merge') visit(list[n].with ?? -1)
+      }
+      visit(last)
+      const images = new Map<number, WebGLTexture>([[-1, root]])
+      let slot = 0
+      for (const n of [...used].sort((a, b) => a - b)) {
+        const item = (pool[slot] ??= { tex: gl.createTexture()!, size: 0 })
+        slot++
+        if (item.size !== w * 100000 + h) {
+          item.size = w * 100000 + h
+          gl.bindTexture(gl.TEXTURE_2D, item.tex)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+        }
+        if (list[n].type === 'Merge') {
+          gl.activeTexture(gl.TEXTURE12)
+          gl.bindTexture(gl.TEXTURE_2D, images.get(list[n].with ?? -1)!)
+          gl.activeTexture(gl.TEXTURE0)
+        }
+        prev = images.get(list[n].in ?? n - 1)!
+        effect(list[n], item.tex)
+        images.set(n, item.tex)
+      }
+      gl.activeTexture(gl.TEXTURE12)
+      gl.bindTexture(gl.TEXTURE_2D, null)
+      gl.activeTexture(gl.TEXTURE0)
+      prev = images.get(last)!
+    }
+    gl.uniform1i(uniform('only'), 0)
     if (tr) {
       const a = 1 - (tr.edge === 'In' ? f - clip.start : clip.start + clip.length - 1 - f) / tr.frames
       if (a > 0) run(30 + transitions.options.indexOf(tr.type), a, [1, 1, 1])

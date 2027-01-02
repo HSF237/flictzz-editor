@@ -29,9 +29,10 @@ type Props = {
   edit: (...a: Command[]) => void
   call: (req: Request) => void
   warn: (e: unknown) => void
+  part: 'motion' | 'audio'
 }
 const smooth: Key['curve'] = [0.33, 0, 0.67, 1]
-export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Props) {
+export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap, part }: Props) {
   const m = s.p.media.find((m) => m.id === c.media)!,
     env = s.audio[c.media]
   const [ch, setChannel] = useState<Channel>('scale'),
@@ -128,7 +129,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
   const sound = c.sound ?? {}
   return (
     <>
-      <details className="tools" onToggle={(e) => show(e.currentTarget.open)}>
+      <details className="tools" hidden={part !== 'motion'} onToggle={(e) => show(e.currentTarget.open)}>
         <summary>Motion &amp; graph</summary>
         <label className="stack">
           Motion preset
@@ -333,8 +334,8 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
           </>
         )}
       </details>
-      {m.audio && !c.title && (
-        <details className="tools">
+      {part === 'audio' && m.audio && !c.title && (
+        <details className="tools" open>
           <summary>Audio &amp; beats</summary>
           {env && (
             <>

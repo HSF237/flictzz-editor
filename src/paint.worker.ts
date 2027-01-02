@@ -1,3 +1,5 @@
+import { timePass } from './timePass'
+import { reactAt } from './react'
 import { studioGL, studioUniforms } from './stageShader'
 import { pose, pinAt, zoomAt } from './rig'
 import { maskBitmap, warp } from './cutout'
@@ -6,7 +8,7 @@ import { filters, blendCode } from './filters'
 import { blends } from './look'
 import { glyphs } from './glyphs'
 import { sampleClip, value } from './motion'
-import type { Picture } from './shared'
+import type { Picture, Plane } from './shared'
 const surface = new OffscreenCanvas(2, 2)
 function setup() {
   const gl = surface.getContext('webgl2', {
@@ -28,15 +30,15 @@ function setup() {
     shader(
       gl.VERTEX_SHADER,
       `#version 300 es
-  uniform vec2 viewport, size, offset, pivot;uniform bool pinned;uniform mat3 corners;
+  uniform vec2 viewport, size, offset, pivot;uniform float spread;uniform bool pinned;uniform mat3 corners;
   uniform float angle;
   uniform vec3 perspective;
   uniform vec2 tilt;
   out vec2 delta;
   uniform vec4 movement;
-  out vec2 uv;
+  out vec2 wide;
   void main(){
-    uv=vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
+    vec2 uv=(vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1)-.5)*spread+.5;
     vec2 pt=(uv-.5-pivot)*size;
     float c=cos(angle), s=sin(angle);
     float z=pt.y*sin(tilt.x);pt.y*=cos(tilt.x);
@@ -46,6 +48,7 @@ function setup() {
     pt=mat2(c,s,-s,c)*pt+offset+pivot*size;
     gl_Position=vec4(pt*vec2(2.,-2.)/viewport,0.,depth);
     if(pinned){vec3 h=corners*vec3(uv,1.);gl_Position=vec4((2.*h.xy-h.zz)*vec2(1.,-1.),0.,h.z);}
+    wide=uv;
   }`,
     ),
   )
@@ -59,17 +62,20 @@ function setup() {
   ${blendCode}
   uniform float opacity, relight;uniform vec3 green;uniform sampler2D matte,manual;uniform bool cut,pen;
   ${studioGL}
-  in vec2 uv;
+  in vec2 wide;
   in vec2 delta;
   out vec4 color;
+  uniform float tiles;
   void main(){
-    vec2 pt=distort(uv);
+    vec2 uv=tiles>1.?1.-abs(mod(wide,2.)-1.):wide;
+    vec2 pt=parallax(distort(uv));
     vec4 tex=texture(source,pt);
     if(length(delta)>.00001){
       for(int i=1;i<8;i++)tex+=texture(source,pt+delta*float(i)/7.);
       tex*=.125;
     }
     tex=cleanup(pt,tex);
+    tex=separate(pt,tex);
     if(green.x>=0.){float diff=tex.g-max(tex.r,tex.b);tex.a*=1.-smoothstep(green.x,green.x+max(.001,green.y),diff);tex.g-=max(0.,diff)*green.z;}
     if(cut)tex.a*=texture(matte,uv).r;
     if(pen){vec4 m=texture(manual,uv);tex.a=mix(tex.a*m.g*m.a,1.,m.r-m.g);}
@@ -112,6 +118,8 @@ function setup() {
     trail = extra(gl.TEXTURE3),
     matte = extra(gl.TEXTURE4),
     manual = extra(gl.TEXTURE5)
+  const depth = extra(gl.TEXTURE11)
+  gl.uniform1i(at('depthMap'), 11)
   gl.uniform1i(at('matte'), 4)
   gl.uniform1i(at('manual'), 5)
   gl.activeTexture(gl.TEXTURE0)
@@ -126,11 +134,22 @@ function setup() {
     trail,
     program,
     blend: at('blend'),
+    depth,
+    time: timePass(gl, shader),
     compare: comparison(gl, shader),
     process: filters(gl, shader),
   }
 }
 let ctx: ReturnType<typeof setup>
+function plane(gl: WebGL2RenderingContext, unit: number, tex: WebGLTexture, { w, h, data }: Plane) {
+  gl.activeTexture(unit)
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+}
 async function draw({ width, height, layers, ratio, frame = 0, comparison }: Picture, read: boolean) {
   if (!ctx) ctx = setup()
   const { gl, u } = ctx
@@ -143,14 +162,27 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
   gl.clearColor(0, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.uniform2f(u.viewport, width, height)
-  for (const { clip: raw, w, h, bytes, bitmap, encoded, echo, mask, parent, previousParent } of layers) {
+  for (const layer of layers) {
+    const { clip: raw, w, h, bytes, bitmap, encoded, echo, mask, parent, previousParent } = layer
     if (raw.rig?.controller) continue
     const clip = pose(raw, frame, width * ratio, height * ratio, parent),
       prev = pose(raw, Math.max(raw.start, frame - 1), width * ratio, height * ratio, previousParent),
       zoom = zoomAt(raw, frame, width * ratio, height * ratio),
-      b = Math.max(zoom.blur, value(raw, 'blur', frame))
+      b = Math.max(
+        0,
+        Math.min(
+          1,
+          Math.max(zoom.blur, value(raw, 'blur', frame)) + reactAt(raw, 'blur', local(raw, frame)),
+        ),
+      )
     const { at } = ctx
-    studioUniforms(gl, at, raw, frame, zoom.warp)
+    const cutting = raw.rig?.ai === 'Subject' || raw.rig?.ai === 'Background'
+    studioUniforms(gl, at, raw, frame, zoom.warp, {
+      subject: !!(layer.subject || mask),
+      depth: !!layer.depth,
+    })
+    if (layer.subject) plane(gl, gl.TEXTURE4, ctx.matte, layer.subject)
+    if (layer.depth) plane(gl, gl.TEXTURE11, ctx.depth, layer.depth)
     const idx = Math.min(clip.pin?.length ?? 0, Math.max(1, local(raw, frame) + 1)) - 1
     const pin = clip.pin?.[idx],
       prevPin = clip.pin?.[Math.max(0, idx - 1)]
@@ -166,7 +198,7 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
     }
     const gr = clip.green
     gl.uniform3f(at('green'), gr?.threshold ?? -1, gr?.softness ?? 0, gr?.spill ?? 0)
-    gl.uniform1i(at('cut'), mask ? 1 : 0)
+    gl.uniform1i(at('cut'), mask && raw.matte && !cutting ? 1 : 0)
     gl.uniform1i(at('pen'), clip.masks?.length ? 1 : 0)
     if (mask) {
       const bmp = await createImageBitmap(new Blob([mask as Uint8Array<ArrayBuffer>]))
@@ -229,16 +261,58 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
       th = bmp.height
       bmp.close()
     } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
-    ctx.process(clip, frame, tw, th, ctx.tex)
+    let picture: WebGLTexture = ctx.tex
+    if (!clip.title && (layer.next || layer.atlas || layer.past)) {
+      const now =
+        layer.next && !bitmap
+          ? encoded
+            ? await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>]))
+            : await createImageBitmap(
+                new ImageData(new Uint8ClampedArray(bytes as Uint8Array<ArrayBuffer>), w, h),
+              )
+          : bitmap
+      picture = (await ctx.time(layer, raw, frame, ctx.tex, now)) ?? ctx.tex
+      if (now !== bitmap) now?.close()
+      if (picture !== ctx.tex) {
+        tw = w
+        th = h
+      }
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, picture)
+    }
+    ctx.process(clip, frame, tw, th, picture, {
+      subject: !!(layer.subject || mask),
+      shape: !!clip.masks?.length,
+    })
     gl.useProgram(ctx.program)
     gl.viewport(0, 0, width, height)
-    const fit = Math.min(width / w, height / h) * clip.scale
-    gl.uniform2f(u.size, w * fit * (clip.rig?.stretchX ?? 1), h * fit * (clip.rig?.stretchY ?? 1))
+    const spread = clip.rig?.edges === 'Mirror' && !pin ? 7 : 1
+    gl.uniform1f(at('spread'), spread)
+    gl.uniform1f(at('tiles'), spread)
     gl.uniform2f(at('pivot'), clip.rig?.anchorX ?? 0, clip.rig?.anchorY ?? 0)
-    gl.uniform2f(u.offset, clip.x / ratio, clip.y / ratio)
-    gl.uniform1f(u.angle, (clip.rotation * Math.PI) / 180)
-    gl.uniform1f(u.opacity, clip.opacity)
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    const stamp = (c: { x: number; y: number; scale: number; rotation: number }, opacity: number) => {
+      const fit = Math.min(width / w, height / h) * c.scale
+      gl.uniform2f(u.size, w * fit * (clip.rig?.stretchX ?? 1), h * fit * (clip.rig?.stretchY ?? 1))
+      gl.uniform2f(u.offset, c.x / ratio, c.y / ratio)
+      gl.uniform1f(u.angle, (c.rotation * Math.PI) / 180)
+      gl.uniform1f(u.opacity, opacity)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
+    // A moving layer leaves copies of itself at its earlier positions.
+    const trail = Math.min(0.97, (raw.rig?.echo ?? 0) + reactAt(raw, 'echo', local(raw, frame)))
+    if (trail > 0 && !pin)
+      for (let i = 5; i > 0; i--) {
+        const then = frame - i * (raw.rig?.delay ?? 3)
+        if (then < raw.start) continue
+        const old = pose(raw, then, width * ratio, height * ratio, parent)
+        if (
+          Math.hypot(old.x - clip.x, old.y - clip.y) > 0.5 ||
+          Math.abs(old.scale / clip.scale - 1) > 0.002 ||
+          Math.abs(old.rotation - clip.rotation) > 0.05
+        )
+          stamp(old, old.opacity * 0.75 * trail ** i)
+      }
+    stamp(clip, clip.opacity)
   }
   if (comparison) await ctx.compare(comparison)
   if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL failed. Reduce the project or media dimensions.')
@@ -259,7 +333,11 @@ self.onmessage = ({ data: { id, pic, read } }) => {
     } catch (e) {
       self.postMessage({ id, error: String(e) })
     } finally {
-      for (const layer of pic.layers) layer.bitmap?.close()
+      for (const layer of pic.layers) {
+        layer.bitmap?.close()
+        layer.atlas?.close()
+        layer.next?.bitmap?.close()
+      }
     }
   })
 }

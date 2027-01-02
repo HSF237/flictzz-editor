@@ -12,6 +12,7 @@ import f10 from '@fontsource/playfair-display/files/playfair-display-latin-900-n
 import f11 from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?inline'
 import f12 from '@fontsource/teko/files/teko-latin-700-normal.woff2?inline'
 import f13 from '@fontsource/unbounded/files/unbounded-latin-900-normal.woff2?inline'
+import f14 from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2?inline'
 export const collection: Record<string, string> = {
   Anton: f0,
   'Archivo Black': f1,
@@ -27,4 +28,5 @@ export const collection: Record<string, string> = {
   'Space Grotesk': f11,
   Teko: f12,
   Unbounded: f13,
+  'Baloo 2': f14,
 }

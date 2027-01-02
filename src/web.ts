@@ -16,6 +16,10 @@ import { uid, fps, end, command, validate, type Project, type Command } from './
 import { Editor, fresh, place, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
+import { attachFrames, closeFrames } from './webFrames'
+import { attachAI, forgetAI, readyShare } from './webAI'
+import { direct } from './director'
+import { withoutLevels } from './react'
 
 // Local-only browser review of the desktop timeline. No native IPC or upload endpoint.
 const p = fresh('After Hours')
@@ -211,6 +215,7 @@ function art(i: number) {
   )
 }
 p.media = Array.from({ length: 5 }, (_, i) => art(i))
+register(document.createElement('canvas'), 'Text layers', 'demoBlank')
 for (let i = 0; i < 6; i++) {
   const c = place(p.media[[0, 3, 2, 1, 3, 0][i]], 't0', i * 120, 120)
   c.keys = preset(c, i % 2 ? 'Quick push out' : 'Slow drift', c.start, p.width)
@@ -298,6 +303,8 @@ async function changeProject(id?: string) {
         imageFiles.set(id, entry.file)
       }
     }
+    closeFrames()
+    forgetAI()
     restoreMedia(record?.sources ?? new Map())
     switchEditor(project, record?.row)
   } finally {
@@ -482,29 +489,47 @@ const bridge: Bridge = {
       editor.guard(rev)
       return data
     },
-    async insert(rev, file, start, mute) {
+    async insert(rev, file, start, mute, share) {
       available()
       if (importing) throw Error('Wait for the current import.')
       editor.guard(rev)
       importing = true
       let asset: Media | undefined
       try {
-        asset = await ingest(file, editor.project.rate, thumbs)
+        // The same library sound can be used many times without copying the file again.
+        const old = share && editor.project.media.find((m) => m.name === file.name && m.kind === 'audio')
+        if (!old) asset = await ingest(file, editor.project.rate, thumbs)
         editor.guard(rev)
-        const track = uid(),
-          c = place(asset, track, start)
+        const media = old || asset!
+        const free = share
+          ? editor.project.tracks.find(
+              (t) =>
+                !t.locked &&
+                t.name.startsWith('Audio') &&
+                editor.project.clips.every(
+                  (x) => x.track !== t.id || end(x) <= start || x.start >= start + media.frames,
+                ),
+            )
+          : undefined
+        const track = free?.id ?? uid(),
+          c = place(media, track, start)
         const commands: Command[] = [
-          { op: 'import', value: asset },
-          {
-            op: 'track',
-            value: {
-              id: track,
-              name:
-                'Audio ' + (editor.project.tracks.filter((t) => t.name.startsWith('Audio')).length + 1),
-              locked: false,
-              muted: false,
-            },
-          },
+          ...(old ? [] : [{ op: 'import' as const, value: media }]),
+          ...(free
+            ? []
+            : [
+                {
+                  op: 'track',
+                  value: {
+                    id: track,
+                    name:
+                      'Audio ' +
+                      (editor.project.tracks.filter((t) => t.name.startsWith('Audio')).length + 1),
+                    locked: false,
+                    muted: false,
+                  },
+                } as Command,
+              ]),
           { op: 'add', value: c },
         ]
         if (mute) {
@@ -539,6 +564,28 @@ const bridge: Bridge = {
         exporting = false
       }
     },
+  },
+  ai: {
+    share(id) {
+      const c = editor.project.clips.find((x) => x.id === id)
+      return c ? readyShare(c, editor.project) : 0
+    },
+    async prepare(rev, id, signal, progress) {
+      editor.guard(rev)
+      const p = editor.project,
+        c = p.clips.find((x) => x.id === id)!
+      await (await import('./movie')).prepareClip(p, c, signal, progress, read)
+    },
+  },
+  blank() {
+    const old = editor.project.media.find((m) => m.id === 'demoBlank')
+    if (old) return old
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 16
+    return register(canvas, 'Text layers', 'demoBlank')
+  },
+  async imageStep(id) {
+    return (await import('./movie')).imageStep(id, fps(editor.project.rate))
   },
   projects: {
     list: listProjects,
@@ -626,7 +673,13 @@ const bridge: Bridge = {
       ratio,
       layers: attachParents(
         await Promise.all(
-          clips.map((c) => (c.title || images.has(c.media) ? read(c) : shot(c, p, f, ratio))),
+          clips.map(async (c) => {
+            if (c.title || images.has(c.media)) return attachAI(await read(c), p, f, playing)
+            // Draft playback skips everything that needs extra source images.
+            const layer = await shot(c, p, f, ratio)
+            if (playing && draft) return layer
+            return attachAI(await attachFrames(layer, p, f, playing), p, f, playing)
+          }),
         ),
         p,
         f,
@@ -691,7 +744,7 @@ bridge.pair = async (raw, failed) => {
                 project: {
                   ...p,
                   clips: p.clips.map(({ lut, title, ...x }) => ({
-                    ...x,
+                    ...withoutLevels(x),
                     title: title ? { ...title, fontData: undefined } : undefined,
                   })),
                   media: p.media.map(({ path, ...m }) => m),
@@ -722,6 +775,47 @@ bridge.pair = async (raw, failed) => {
                 revision: editor.revision,
                 dry_run: data.dry_run,
                 commands: data.commands.length,
+              },
+            }
+          } else if (op === 'auto_edit') {
+            const data = z
+              .strictObject({
+                brief: z.string().min(1).max(600),
+                media: z.array(z.string()).max(200).optional(),
+                music: z.string().optional(),
+                revision: z.int().nonnegative(),
+                dry_run: z.boolean(),
+              })
+              .parse(args)
+            if (!data.dry_run && !connection.edit)
+              throw Error('Suggest only. Choose Can edit in the preview.')
+            available()
+            const plan = direct(
+              editor.project,
+              { text: data.brief, media: data.media, music: data.music },
+              (id) => waveforms[id]?.grid,
+            )
+            editor.edit(plan.commands, data.revision, agent, r.session, data.dry_run)
+            if (!data.dry_run) changed()
+            reply = {
+              id,
+              result: {
+                revision: editor.revision,
+                dry_run: data.dry_run,
+                notes: plan.notes,
+                start: plan.start,
+                clips: plan.commands.flatMap((x) =>
+                  x.op === 'add'
+                    ? [
+                        {
+                          id: x.value.id,
+                          media: x.value.media,
+                          start: x.value.start,
+                          length: x.value.length,
+                        },
+                      ]
+                    : [],
+                ),
               },
             }
           } else throw Error('Unknown operation.')

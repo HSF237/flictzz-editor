@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { clamp, ease, interpolate, local, points, sampleClip, value } from './motion'
+import { reactAt, reactSchema } from './react'
 import type { Clip, Project } from './model'
 import type { Layer } from './shared'
 const unit = z.number().min(0).max(1),
@@ -81,6 +82,19 @@ export const rigSchema = z
     erase: z.tuple([unit, unit, unit, unit]).nullable(),
     expand: axis,
     seed: n,
+    // Project frames covered by one image of the source. 2 for 30 fps footage at 60 fps.
+    step: z.number().min(0.1).max(16),
+    trail: z.enum(['Trail', 'Ghost']),
+    pattern: z.enum(['Rows', 'Columns', 'Radial', 'Bright']),
+    quality: z.enum(['Fast', 'Detailed']),
+    backdrop: z.enum(['None', 'Colour', 'Blur', 'Grey']),
+    back: z.string().regex(/^#[a-f0-9]{6}$/i),
+    subject: z.strictObject({ x: unit, y: unit, frame: z.int().min(0) }).nullable(),
+    move: z.enum(['Push', 'Slide', 'Orbit']),
+    depth: unit,
+    react: z.array(reactSchema).max(8),
+    // Fill the frame with mirrored copies when a zoom or shake shows the edge.
+    edges: z.enum(['None', 'Mirror']),
   })
   .partial()
 export type Rig = z.infer<typeof rigSchema>
@@ -200,6 +214,13 @@ export function pose(c: Clip, f: number, w: number, h: number, parent?: Parent) 
   out.y += z.y - value(c, 'cameraY', f)
   out.scale *= z.scale
   out.rotation += z.rotation
+  if (r?.react?.length) {
+    out.x += reactAt(c, 'x', t) * w * 0.1
+    out.y += reactAt(c, 'y', t) * h * 0.1
+    out.scale *= Math.max(0.05, 1 + reactAt(c, 'scale', t) * 0.5)
+    out.rotation += reactAt(c, 'rotation', t) * 30
+    out.opacity += reactAt(c, 'opacity', t)
+  }
   if (r?.expression) {
     const { target, formula } = r.expression
     try {

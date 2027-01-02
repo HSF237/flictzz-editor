@@ -96,6 +96,21 @@ mcp.registerTool(
   },
   (args) => ask('timeline_edit', args),
 )
+mcp.registerTool(
+  'auto_edit',
+  {
+    description:
+      'Build a complete beat-synced sequence from a plain brief such as "hype 15 second edit, black and white, title \"FLICTZZ\"". It is added after the current edit on new tracks as one undoable change. Start with dry_run, read the notes, then refine clips with timeline_edit.',
+    inputSchema: {
+      brief: z.string().min(1).max(600),
+      media: z.array(z.string()).max(200).optional(),
+      music: z.string().optional(),
+      revision: z.number().int().nonnegative(),
+      dry_run: z.boolean().default(true),
+    },
+  },
+  (args) => ask('auto_edit', args),
+)
 const transport = new StdioServerTransport()
 await mcp.connect(transport)
 process.stdin.on('end', async () => {

@@ -169,3 +169,22 @@ The seven milestone areas have development builds. Outstanding items include adv
 - 51, 57, 58, 60 foundations include a rectangular edge-fill eraser, turbulence, travelling shockwave and glow threshold, radius and tint. The existing colour fringe and RGB split controls remain in Effects & colour.
 - 12 unit tests passed. Chromium exercised drag and undo, position keys, mesh deformation, zoom preset round-trip, particles, expressions and parent creation. The existing MP4/AAC and WebM/Opus export checks passed.
 - The overlay is a flat guide. Perspective, warp and parented interactions can differ from the guide. Mesh and puppet use local radial deformations. Parenting is one level. The 3D camera uses perspective on planar layers. The dolly and infinite presets are stylized single-layer moves and require manual matching across clips. The edge fill works best on simple textures. Particle fields do not simulate collisions.
+
+### 21, 22, 26, 27, 29, 30 and 47–60 · Roadmap completed
+
+- Sound reactive measures bass, vocals, highs or level per frame and stores the result with the clip. It drives eleven properties and any effect amount. Velocity ramps write ordinary source keys from beats, hits and optional detected movement.
+- Time & trails adds echo, ghosts, path copies, time displacement, optical flow motion blur and in-between frames. In a generated pan, frames made by optical flow measured 38.6 dB PSNR against the true 60 fps video. Repeated frames measured 25.5 dB. Smooth frames appear when paused and in exports, not during playback.
+- AI cutout & depth runs three Apache-2.0 models in a browser worker (see public/models/README.md). It covers background removal, a detailed matte, one followed person, background replacement, portrait blur, depth blur and depth parallax. Following uses region overlap, so people who touch can merge. Fast mode can keep small background pieces. The desktop app keeps its own U2NetP matte, which these modes reuse. Depth modes are browser only.
+- The node editor stores branches, merges, masks and sound links in the effect stack. Auto edit turns a brief into cuts, zooms and ramps with fixed rules. Agents get auto_edit in the browser, and auto_edit, velocity_apply and audio_react on desktop (68 tools).
+
+### Interface and templates
+
+- Layers can be selected, moved, scaled, rotated, stretched and nudged on the picture, with snapping. Text is typed in place. The library rail holds Media, Text, Motion, Effects and Sounds with rendered previews. Properties are grouped in tabs.
+- 21 motion, 18 effect and 16 text templates. The microwave and reverse zooms, main shake, twitch, slow-mo and spin text follow the timing of the owner's After Effects presets, rebuilt with this editor's own effects. They approximate plug-in looks and are not identical.
+- Packs (ZIP, audio, fonts) are stored in this browser only. No song, sound effect or third-party font from a pack is in this repository.
+
+### Fixes
+
+- Browser export could stop with "Failed to create video frame". It failed 3 of 3 runs on the previous commit on this host and passed after frames were copied through a readable canvas.
+
+These checks ran on Linux with software WebGL. Windows, the GT 710 and real phone footage remain unverified.

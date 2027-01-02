@@ -16,7 +16,9 @@ export async function glyphs(t: Title, width: number, height: number, f: number)
     }
     face = loaded.get(data)!
   }
-  g.letterSpacing = t.tracking + 'px'
+  const grow =
+    t.animation === 'Slow expand' && t.animate !== 'None' ? t.size * 0.0011 * Math.min(f, 900) : 0
+  g.letterSpacing = t.tracking + grow + 'px'
   g.font = (data ? '400 ' : '900 ') + t.size + 'px "' + face + '", sans-serif'
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
@@ -86,6 +88,20 @@ export async function glyphs(t: Title, width: number, height: number, f: number)
           case 'Crash zoom':
             g.scale(1 + 3 * a, 1 + 3 * a)
             break
+          case 'Slow expand':
+            break
+          case 'Spin pop': {
+            // Linear in, then a decaying overshoot. Runs on past the fade.
+            const u = Math.max(0, (f - idx * t.interval + 1) / t.duration),
+              rest =
+                u < 1
+                  ? 1 - u
+                  : -Math.sin((u - 1) * Math.PI * 0.5) / Math.exp(1.5 * (u - 1)) / (Math.PI * 0.5)
+            g.globalAlpha = Math.min(1, u * 3)
+            g.rotate((48 * Math.PI * rest) / 180)
+            g.scale(Math.max(0, 1 - rest), Math.max(0, 1 - rest))
+            break
+          }
         }
         g.textAlign = 'center'
         g.fillStyle = t.stroke

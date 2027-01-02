@@ -1,6 +1,9 @@
 import { modes, type Desk } from './reference'
 import { selection, green, behind } from './cutout'
 import { cached } from './flow'
+import { direct } from './director'
+import { clipBeats, velocityKeys, velocityStyles } from './velocity'
+import { bandLevels, bands, reactTargets, withoutLevels } from './react'
 import { readFile } from 'node:fs/promises'
 import {
   kinds,
@@ -321,7 +324,9 @@ export function createTools(c: Context): Catalog {
     { ...paged, start: frame.default(0), end: frame.optional() },
     (a, e) => ({
       ...page(
-        e.project.clips.filter((x) => end(x) > a.start && x.start < (a.end ?? Infinity)),
+        e.project.clips
+          .filter((x) => end(x) > a.start && x.start < (a.end ?? Infinity))
+          .map(withoutLevels),
         a,
       ),
       markers: e.project.markers
@@ -580,6 +585,86 @@ export function createTools(c: Context): Catalog {
     'Map clip time to whole source frames. Equal values freeze. Descending reverses.',
     { id, keys: points },
     (a, p) => anim(p, a.id, { source: a.keys }),
+  )
+  actions(
+    'velocity_apply',
+    'Design a speed ramp from the project beat grid. Hit is slow after each beat, Snap is fast on it, Pulse is slow on beats, Glide is fast on beats.',
+    {
+      id,
+      style: z.enum(velocityStyles).default('Hit'),
+      strength: z.number().min(0).max(1).default(0.6),
+      speed: z.number().min(0.1).max(8).default(1),
+      hits_only: z.boolean().default(false),
+    },
+    (a, p) => {
+      const v = find(p.clips, a.id)
+      return anim(p, a.id, {
+        source: velocityKeys(v, find(p.media, v.media).frames, clipBeats(p, v, a.hits_only), a),
+      })
+    },
+  )
+  register(
+    'audio_react',
+    'Drive a clip property from the sound of the whole mix during that clip. Stored with the clip.',
+    {
+      ...edit,
+      id,
+      band: bands,
+      target: reactTargets,
+      amount: z.number().min(-2).max(2).default(0.5),
+      smooth: z.number().min(0).max(1).default(0.5),
+    },
+    async (a, e, actor, sid) => {
+      const v = find(e.project.clips, a.id),
+        parts: Float32Array[] = []
+      for (let f = 0; f < v.length; f += 600)
+        parts.push(
+          await c.work<Float32Array>('mix', c.snapshot(), v.start + f, Math.min(600, v.length - f)),
+        )
+      const pcm = new Float32Array(parts.reduce((n, x) => n + x.length, 0))
+      let at = 0
+      for (const x of parts) {
+        pcm.set(x, at)
+        at += x.length
+      }
+      const levels = [
+        ...Array<number>(v.base ?? 0).fill(0),
+        ...bandLevels(pcm, v.length, a.band, a.smooth),
+      ]
+      if (!levels.some(Boolean)) throw Error('No sound in this range for that band.')
+      const react = [
+        ...(v.rig?.react ?? []).filter((r) => r.target !== a.target || r.band !== a.band),
+        { target: a.target, band: a.band, amount: a.amount, smooth: a.smooth, levels },
+      ]
+      e.edit(
+        [{ op: 'update', id: a.id, value: { rig: { ...v.rig, react } } }],
+        a.revision,
+        actor,
+        sid,
+        a.dry_run,
+      )
+      if (!a.dry_run) await c.changed(false)
+      return { target: a.target, band: a.band, frames: v.length }
+    },
+  )
+  register(
+    'auto_edit',
+    'Build a complete beat-synced sequence on new tracks from a brief such as "hype 15 second edit, black and white". One undoable change. Dry run first, then refine the clips.',
+    {
+      ...edit,
+      brief: z.string().min(1).max(600),
+      media: z.array(id).max(200).optional(),
+      music: id.optional(),
+    },
+    async (a, e, actor, sid) => {
+      const grids = new Map<string, Envelope['grid']>()
+      const song = a.music ?? e.project.media.find((m) => m.kind === 'audio')?.id
+      if (song) grids.set(song, (await c.work<Envelope>('envelope', await asset(song))).grid)
+      const plan = direct(e.project, { text: a.brief, media: a.media, music: song }, (m) => grids.get(m))
+      e.edit(plan.commands, a.revision, actor, sid, a.dry_run)
+      if (!a.dry_run) await c.changed(false)
+      return { notes: plan.notes, start: plan.start, shots: plan.shots }
+    },
   )
   actions(
     'camera_path_apply',

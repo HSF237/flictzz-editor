@@ -1,12 +1,20 @@
 import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
+export type Plane = { w: number; h: number; data: Uint8Array }
 export type Layer = {
   parent?: import('./rig').Parent
   previousParent?: import('./rig').Parent
   bitmap?: ImageBitmap
   mask?: Uint8Array
   echo?: Uint8Array
+  /** Earlier source images, newest first. The browser sends them packed in one 3 × 2 atlas. */
+  past?: Uint8Array[]
+  atlas?: ImageBitmap
+  /** Following source image for optical flow. `t` is the position between the two. */
+  next?: { bitmap?: ImageBitmap; bytes?: Uint8Array; t: number }
+  subject?: Plane
+  depth?: Plane
   clip: Clip
   w: number
   h: number
@@ -100,9 +108,23 @@ export type Request =
 export interface Bridge {
   audioLab?: {
     read(revision: number, id: string): Promise<Float32Array>
-    insert(revision: number, file: File, start: number, mute?: string): Promise<string>
+    insert(revision: number, file: File, start: number, mute?: string, share?: boolean): Promise<string>
   }
   movie?: import('./moviePlan').MovieBridge
+  /** Cutout and depth on this computer. Browser editor only. */
+  ai?: {
+    share(id: string): number
+    prepare(
+      revision: number,
+      id: string,
+      signal: AbortSignal,
+      progress: (n: number) => void,
+    ): Promise<void>
+  }
+  /** Project frames covered by one image of this video. */
+  imageStep?: (media: string) => Promise<number>
+  /** Transparent image that carries text layers when the project has no media yet. */
+  blank?: () => Media
   projects?: import('./webProjects').Projects
   direct?: (
     rev: number,

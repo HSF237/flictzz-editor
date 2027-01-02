@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { clamp, insert, local, value, type Channel } from './motion'
 import type { Clip, Project } from './model'
+import { sourceImage } from './webAI'
 import { getParent, pinAt, pose, tau, type WarpPin } from './rig'
 export const modes = [
   'Off',
@@ -11,6 +12,7 @@ export const modes = [
   'Mesh',
   'Puppet',
   'Eraser',
+  'Pick subject',
 ] as const
 export type Mode = (typeof modes)[number]
 type XY = [number, number]
@@ -139,6 +141,12 @@ export function Wire({
           Math.max(d.offset[1], uv[1]),
         ],
       }
+    else if (d.kind === 'pick')
+      data.rig = {
+        ...c.rig,
+        ai: c.rig?.ai === 'Background' ? 'Background' : 'Subject',
+        subject: { x: uv[0], y: uv[1], frame: sourceImage(c, p, f) },
+      }
     else if (d.kind === 'pin' && d.pin) {
       const pins = [...(c.rig?.pins ?? [])],
         a = d.pin
@@ -174,7 +182,9 @@ export function Wire({
           ? 'pin'
           : mode === 'Eraser'
             ? 'erase'
-            : 'move'
+            : mode === 'Pick subject'
+              ? 'pick'
+              : 'move'
   const keyTimes = Array.from(new Set([...(c.keys?.x ?? []), ...(c.keys?.y ?? [])].map((k) => k.frame)))
   const z = modo()
   function modo() {
@@ -311,6 +321,16 @@ export function Wire({
             fill="#fc755633"
             stroke="coral"
             strokeWidth={pen}
+          />
+        )}
+        {mode === 'Pick subject' && r.subject && (
+          <circle
+            cx={(r.subject.x - 0.5) * dw}
+            cy={(r.subject.y - 0.5) * dh}
+            r={handle * 1.8}
+            fill="#ff7a5a66"
+            stroke="white"
+            strokeWidth={1.5 * pen}
           />
         )}
         <circle

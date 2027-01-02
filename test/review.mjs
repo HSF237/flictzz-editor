@@ -30,6 +30,7 @@ try {
   await w.waitForFunction(() => document.querySelector('footer .grow+span').textContent.includes('1'))
   await w.keyboard.press('Control+z')
   console.log('undo requested')
+  await w.locator('.inspector').getByRole('tab', { name: 'Motion', exact: true }).click()
   await w.getByText('Motion & graph', { exact: true }).click()
   await w.getByLabel('Motion preset').selectOption('Impact shake')
   await w.evaluate(() => {
@@ -45,10 +46,11 @@ try {
   )
   assert.equal(await w.locator('[role="alert"]').count(), 0)
   console.log('Preview, timeline, playback, split, undo, motion and PNG download passed.')
-  await w.getByText('Type & captions', { exact: true }).click()
+  await w.locator('.inspector').getByRole('tab', { name: 'Layer', exact: true }).click()
+  await w.getByText('Captions', { exact: true }).click()
   await w.getByRole('button', { name: 'Add title layer' }).click()
-  await w.getByText('Type styles', { exact: true }).click()
-  await w.getByRole('button', { name: 'Circuit', exact: true }).click()
+  await w.locator('.rail').getByRole('tab', { name: 'Text', exact: true }).click()
+  await w.getByRole('button', { name: 'Neon sign', exact: true }).click()
   await w.getByLabel('Frame', { exact: true }).fill('90')
   await w.keyboard.press('Enter')
   await w.waitForSelector('canvas[data-frame="90"]')
@@ -117,6 +119,7 @@ try {
   gen('-f', 'lavfi', '-i', 'color=blue:s=160x90:r=30:d=1', '-c:v', 'libvpx-vp9', media + 'Blue.webm')
   gen('-f', 'lavfi', '-i', 'color=yellow:s=160x90', '-frames:v', '1', media + 'Still.png')
   gen('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '2', media + 'Silence.wav')
+  await w.locator('.rail').getByRole('tab', { name: 'Media', exact: true }).click()
   const chooser = w.waitForEvent('filechooser')
   await w.getByRole('button', { name: 'Import media', exact: true }).click()
   const picker = await chooser
@@ -161,7 +164,7 @@ try {
   await w.screenshot({ path: 'work/Videos.png' })
   await w.getByLabel('Preview quality').selectOption('draft')
   await w.getByRole('button', { name: 'Start', exact: true }).click()
-  await w.getByText('Effects & colour', { exact: true }).click()
+  await w.locator('.inspector').getByRole('tab', { name: 'Effects', exact: true }).click()
   await w.getByLabel('Effect', { exact: true }).selectOption('Hue')
   await w.getByRole('button', { name: 'Add effect', exact: true }).click()
   console.log('Test width', initial.p.width)
@@ -192,7 +195,7 @@ try {
   console.log('Multiple video import, sound, cut and batch undo passed')
   await w.getByRole('button', { name: 'Redo', exact: true }).click()
   await w.getByRole('button', { name: 'Append Red.mp4', exact: true }).click()
-  await w.getByText('Effects & colour', { exact: true }).click()
+  await w.locator('.inspector').getByRole('tab', { name: 'Effects', exact: true }).click()
   await w.getByRole('button', { name: 'Black & white', exact: true }).click()
   await w.waitForFunction(
     async () => (await window.studio.call({ type: 'state' })).p.clips.at(-1).effects?.length === 2,

@@ -79,3 +79,9 @@ Choose **Sound** or press **Shift+A**. Mixer changes affect playback and export.
 Select a visual clip and position the playhead inside it. Click **Wire** or expand **Wireframe & camera**. Drag corners to scale, side handles to stretch and the white handle to rotate. Choose Path and click at different frames to record movement. Edit Bézier handles in Motion & graph. Mesh and Puppet store deformation at the current frame. Hide guides to inspect the rendered picture.
 
 In **Zoom & transitions**, choose the start or end of a clip, adjust strength, duration, twist, distortion and motion blur, then save a named move. Under **Shake, particles & light**, try a recoil or a subtle handheld move. Expressions such as `18 * sin(t / 12)` add to the selected channel. The variable t counts local frames.
+
+## Templates and your own pack
+
+Open **Motion**, **Effects** or **Text** on the left and hover a card to see it on the selected clip. Click to apply, then change it on the right. Under **Sounds**, add a ZIP of sounds and fonts. It is sorted automatically and stays in this browser.
+
+Click a layer in the viewer to move it, drag a corner to scale and use the top handle to rotate. Double-click text to edit it. V selects, T adds text, arrow keys nudge.

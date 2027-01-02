@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { points } from './motion'
+import { driveSchema } from './react'
 import type { Clip, Command } from './model'
 const n = z.number(),
   unit = n.min(0).max(1),
@@ -34,6 +35,8 @@ export const kinds = z.enum([
   'Highlights',
   'Tint',
   'Exposure',
+  'Merge',
+  'Sharpen',
 ])
 export const fx = z.strictObject({
   type: kinds,
@@ -41,7 +44,17 @@ export const fx = z.strictObject({
   keys: points.optional(),
   colour: hex.optional(),
   angle: n.min(-360).max(360).optional(),
+  // Node graph wiring. Inputs are earlier effects by position, -1 is the clip itself.
+  // Without wiring, each effect reads the one before it.
+  in: z.int().min(-1).max(31).optional(),
+  out: z.boolean().optional(),
+  with: z.int().min(-1).max(31).optional(),
+  mode: z.enum(['Mix', 'Add', 'Screen', 'Multiply', 'Lighten']).optional(),
+  mask: z.enum(['All', 'Subject', 'Background', 'Shape']).optional(),
+  react: driveSchema.optional(),
+  at: z.tuple([n.min(-5000).max(5000), n.min(-5000).max(5000)]).optional(),
 })
+export type Fx = z.infer<typeof fx>
 export const transitions = z.enum([
   'White fade',
   'Whip',
@@ -89,6 +102,7 @@ export const blends = z.enum([
 export const fonts = [
   'Anton',
   'Archivo Black',
+  'Baloo 2',
   'Barlow Condensed',
   'Bebas Neue',
   'Black Ops One',
@@ -125,6 +139,8 @@ export const animations = [
   'Wave',
   'Typewriter',
   'Crash zoom',
+  'Spin pop',
+  'Slow expand',
 ] as const
 export const title = z.strictObject({
   text: z.string().min(1).max(1200),
@@ -158,7 +174,56 @@ export const title = z.strictObject({
 export const lut = z
   .strictObject({ size: z.int().min(2).max(65), data: z.array(unit).max(65 ** 3 * 3) })
   .refine((x) => x.data.length === x.size ** 3 * 3, 'Invalid cube length.')
-export const stack = z.array(fx).max(32)
+export const stack = z
+  .array(fx)
+  .max(32)
+  .refine(
+    (list) => list.every((x, i) => (x.in ?? -1) < i && (x.with ?? -1) < i),
+    'An effect can only read from effects before it.',
+  )
+export const isGraph = (list: Fx[]) =>
+  list.some((x) => x.in !== undefined || x.with !== undefined || x.out || x.type === 'Merge')
+/** Remove a node and reconnect everything that read from it to its own input. */
+export function dropFx(list: Fx[], i: number) {
+  const from = list[i].in ?? i - 1
+  const wire = (n?: number) => (n === undefined ? n : n === i ? from : n > i ? n - 1 : n)
+  return list
+    .map((x, j) => ({
+      ...x,
+      in: j === i + 1 && x.in === undefined && list[i].in !== undefined ? from : wire(x.in),
+      with: wire(x.with),
+    }))
+    .map((x, j) => (list[i].out && j === from ? { ...x, out: true } : x))
+    .filter((_, j) => j !== i)
+}
+/** Explicit inputs for every effect, so that the order no longer matters. */
+export const wireFx = (list: Fx[]): Fx[] => {
+  const out = list.findLastIndex((x) => x.out)
+  return list.map((x, i) => ({
+    ...x,
+    in: x.in ?? i - 1,
+    with: x.type === 'Merge' ? (x.with ?? -1) : undefined,
+    out: i === (out < 0 ? list.length - 1 : out) || undefined,
+  }))
+}
+/** Put inputs before the nodes that read them. Returns the old positions, or undefined on a loop. */
+export function orderFx(list: Fx[]) {
+  const order: number[] = [],
+    done = new Set([-1])
+  while (order.length < list.length) {
+    const next = list.findIndex(
+      (x, i) => !done.has(i) && done.has(x.in ?? i - 1) && done.has(x.with ?? -1),
+    )
+    if (next < 0) return
+    done.add(next)
+    order.push(next)
+  }
+  return order
+}
+export const applyOrder = (list: Fx[], order: number[]): Fx[] => {
+  const at = (n?: number) => (n === undefined ? n : n < 0 ? -1 : order.indexOf(n))
+  return order.map((i) => ({ ...list[i], in: at(list[i].in ?? i - 1), with: at(list[i].with) }))
+}
 export const lookProps = {
   effects: stack.optional(),
   transition: transition.nullable().optional(),

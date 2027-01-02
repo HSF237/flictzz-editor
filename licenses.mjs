@@ -27,7 +27,9 @@ The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.
 
 Browser export loads Mediabunny on demand. The optional AAC encoder includes a WebAssembly build of FFmpeg. See [media licenses, sources and rebuild instructions](public/MEDIA-LICENSES.txt).
 
-The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No model or song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
+The browser cutout and depth models are Apache-2.0. Sources and hashes are in public/models/README.md.
+
+The 16 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
 
 | Package and version | Declared licence |
 | --- | --- |

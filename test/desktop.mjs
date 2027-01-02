@@ -19,6 +19,7 @@ if (
     'tracking',
     'reference',
     'finish',
+    'stack',
   ].includes(folder)
 )
   throw Error('Use a dedicated test profile.')

@@ -175,8 +175,8 @@ export function validate(raw: unknown) {
     if (c.rig?.parent === c.id) throw Error('A layer cannot parent itself.')
     const m = find(p.media, c.media)
     find(p.tracks, c.track)
-    if (c.keys?.source?.some((k) => !Number.isInteger(k.value) || k.value < 0 || k.value >= m.frames))
-      throw Error('Source keyframes must be whole frames within the source.')
+    if (c.keys?.source?.some((k) => k.value < 0 || k.value > m.frames - 1))
+      throw Error('Source keyframes must stay within the source.')
     if (!c.title && m.kind !== 'image' && !c.keys?.source?.length && c.offset + c.length > m.frames)
       throw Error('Clip extends past its source. Shorten the clip.')
     if (c.start < (ends.get(c.track) ?? 0))
@@ -255,7 +255,7 @@ function apply(p: Project, a: Command) {
     case 'update':
       if (a.value.track) unlocked(p, a.value.track)
       if (
-        c.keys &&
+        (c.keys || c.rig?.react?.length || c.effects?.some((x) => x.react)) &&
         a.value.base === undefined &&
         a.value.start !== undefined &&
         a.value.offset !== undefined &&

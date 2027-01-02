@@ -71,7 +71,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
       canvas.height = h * d
       const g = canvas.getContext('2d')!
       g.scale(d, d)
-      g.font = '11px "Segoe UI",sans-serif'
+      g.font = '500 12px "Inter Variable","Segoe UI",sans-serif'
       const rect = (x: number, v: number, a: number, b: number, c: string) => {
         g.fillStyle = c
         g.fillRect(x, v, a, b)
@@ -80,7 +80,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         g.fillStyle = c
         g.fillText(t, x, v)
       }
-      rect(0, 0, w, h, '#131518')
+      rect(0, 0, w, h, '#0f1115')
       g.save()
       g.beginPath()
       g.rect(0, top, w, h - top)
@@ -88,11 +88,18 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
       tracks.forEach((t, i) => {
         const sy = startY(i)
         if (sy + row < top || sy > h) return
-        rect(0, sy, w, row - 1, '#1b1d21')
-        rect(0, sy, left - 1, row - 1, '#22252a')
+        rect(0, sy, w, row - 1, '#15171c')
+        rect(0, sy, left - 1, row - 1, '#1b1e24')
         rect(12, sy + 17, 24, 21, '#30343a')
         const audio = t.name.startsWith('Audio')
-        text((audio ? 'A' : 'V') + (t.name.match(/\d+$/)?.[0] ?? i + 1), 17, sy + 31, '#ced0d6')
+        text(
+          t.name.startsWith('Text')
+            ? 'T' + (t.name.match(/\d+/)?.[0] ?? '')
+            : (audio ? 'A' : 'V') + (t.name.match(/\d+$/)?.[0] ?? i + 1),
+          17,
+          sy + 31,
+          '#ced0d6',
+        )
         g.save()
         g.beginPath()
         g.rect(42, sy, 64, row)
@@ -134,7 +141,13 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         g.beginPath()
         g.roundRect(x, sy, cw, row - 9, 4)
         g.clip()
-        rect(x, sy, cw, row - 9, active ? '#744137' : audio ? '#344c4c' : '#394759')
+        rect(
+          x,
+          sy,
+          cw,
+          row - 9,
+          active ? '#8a4636' : c.title ? '#5a4680' : audio ? '#22605a' : '#34506f',
+        )
         const thumb = c.title ? undefined : s.thumbs[m.id]
         if (thumb) {
           if (!images.has(thumb)) {
@@ -183,8 +196,8 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         g.textAlign = 'left'
       }
       g.restore()
-      rect(0, 0, w, top, '#17191c')
-      text('TRACKS', 16, 20)
+      rect(0, 0, w, top, '#15171c')
+      text('Tracks', 16, 20)
       g.save()
       g.beginPath()
       g.rect(left - 7, 0, w - left + 7, h)

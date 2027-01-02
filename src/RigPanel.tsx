@@ -6,6 +6,11 @@ import { modes, type Mode } from './Wire'
 import { styles, zoomSchema, zoomDefault, expression, type Zoom, type Rig } from './rig'
 import type { Panel } from './LookPanel'
 type Props = Panel & { tool: Mode; setTool: (t: Mode) => void; seek: (n: number) => void }
+const kept = new Set<string>([
+  ...['echo', 'trail', 'delay', 'time', 'pattern', 'flow', 'step', 'react'],
+  ...['ai', 'quality', 'edge', 'feather', 'focus', 'depth', 'move', 'backdrop', 'back', 'subject'],
+  'expand',
+])
 const saved = () => {
   try {
     return Object.fromEntries(
@@ -107,6 +112,7 @@ export function RigPanel({ s, c, f, patch, edit, select, warn, tool, setTool, se
     Eraser:
       'Drag a box over a small unwanted object. Neighbouring pixels fill the area. Works best on simple backgrounds.',
     Off: '',
+    'Pick subject': 'Click the person to keep, then analyse the clip in AI cutout & depth.',
     '3D axes': 'Drag X or Y to move. Drag Z vertically for depth. The overlay is a 2D guide.',
   }
   return (
@@ -114,11 +120,13 @@ export function RigPanel({ s, c, f, patch, edit, select, warn, tool, setTool, se
       <details className="tools">
         <summary>Wireframe & camera</summary>
         <div className="rigGrid">
-          {modes.map((key) => (
-            <button key={key} aria-pressed={key === tool} onClick={() => wire(key)}>
-              {key === 'Off' ? 'Hide guides' : key}
-            </button>
-          ))}
+          {modes
+            .filter((key) => key !== 'Pick subject')
+            .map((key) => (
+              <button key={key} aria-pressed={key === tool} onClick={() => wire(key)}>
+                {key === 'Off' ? 'Hide guides' : key}
+              </button>
+            ))}
         </div>
         <p>{hint[tool]}</p>
         {tool === 'Mesh' && (
@@ -172,7 +180,8 @@ export function RigPanel({ s, c, f, patch, edit, select, warn, tool, setTool, se
           onClick={() => {
             setTool('Off')
             patch({
-              rig: {},
+              // Cutout, trails and sound links live in their own panels.
+              rig: Object.fromEntries(Object.entries(r).filter(([k]) => kept.has(k))),
               keys: { ...c.keys, z: [], tilt: [], yaw: [], cameraX: [], cameraY: [], cameraZ: [] },
             })
           }}
@@ -253,7 +262,7 @@ export function RigPanel({ s, c, f, patch, edit, select, warn, tool, setTool, se
         </div>
         <p>
           Use the same move at the end of one clip and the start of the next. Dolly and Parallax here use
-          lens distortion. Subject separation is in Cutout.
+          lens distortion. Real depth parallax is in AI cutout & depth.
         </p>
       </details>
       <details className="tools">

@@ -9,6 +9,7 @@ for (const [suite, folder] of [
   ['tracking', 'tracking'],
   ['reference', 'reference'],
   ['finish', 'finish'],
+  ['stack', 'stack'],
 ]) {
   execFileSync(process.execPath, ['--import', 'tsx', 'test/' + suite + '.mjs'], {
     stdio: 'inherit',

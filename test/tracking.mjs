@@ -36,6 +36,7 @@ try {
   await click('Import media')
   await ready(2)
   await click('Append Track.mp4')
+  await w.locator('.inspector').getByRole('tab', { name: 'Cutout', exact: true }).click()
   await w.getByText('Cutout & tracking', { exact: true }).click()
   await click('Green screen')
   await w.getByLabel('Mask tool').selectOption('Surface')
@@ -60,6 +61,7 @@ try {
   await w.getByLabel('Title text').waitFor()
   await shot('Behind')
   await click('Append Subject.png')
+  await w.locator('.inspector').getByRole('tab', { name: 'Cutout', exact: true }).click()
   await w.getByText('Cutout & tracking', { exact: true }).click()
   await click('Attach to track · Track.mp4')
   if (process.env.CUT_MODEL) {

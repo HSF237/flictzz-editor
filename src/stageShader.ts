@@ -1,9 +1,13 @@
 import { local } from './motion'
 import { pinAt } from './rig'
+import { reactAt } from './react'
 import type { Clip } from './model'
 export const studioGL = `
 uniform vec4 optical, lightFX, tone, eraseBox, matteSettings;
-uniform vec3 glowTint;
+uniform vec3 glowTint, backColour;
+uniform sampler2D depthMap;
+uniform vec4 depthSettings;
+uniform int backdrop;
 uniform vec4 control[25];
 uniform float falloff[25];
 uniform int pinCount, particleKind, matteMode;
@@ -21,6 +25,67 @@ vec2 distort(vec2 p){
  if(optical.y>0.)p+=optical.y*(.025*sin(31.*p.yx+optical.w*.16)+.011*sin(53.*p.xy-optical.w*.12));
  if(optical.z>0.){float dist=sqrt(radius)-fract(optical.w*.02)*.8;p+=q*exp(-dist*dist*800.)*optical.z*.28;}
  return p;
+}
+float near(vec2 q){return texture(depthMap,q).r;}
+// Snap the small mask to colour edges in the full image. This recovers hair and cloth outlines.
+float subjectAt(vec2 q){
+ float m=texture(matte,q).r;
+ vec2 size=1.5/vec2(textureSize(matte,0));
+ float lo=m,hi=m;
+ for(int i=0;i<4;i++){float v=texture(matte,q+size*(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.))).r;lo=min(lo,v);hi=max(hi,v);}
+ if(hi-lo>.04){
+  vec3 c=texture(source,q).rgb;float sum=m*.5,w=.5;
+  for(int i=0;i<20;i++){
+   float a=float(i)*2.4;vec2 o=q+vec2(cos(a),sin(a))*sqrt(float(i)+1.)*.62*size;
+   vec3 d=texture(source,o).rgb-c;float k=exp(-dot(d,d)*55.);
+   sum+=texture(matte,o).r*k;w+=k;
+  }
+  m=sum/w;
+ }
+ float mid=.6-matteSettings.x*.44,soft=.06+.42*matteSettings.y;
+ return smoothstep(mid-soft,mid+soft,m);
+}
+vec2 parallax(vec2 p){
+ if(matteMode!=5)return p;
+ vec2 dir=depthSettings.xy;float zoom=depthSettings.z;
+ vec2 q=.5+(p-.5)*(1.-abs(dir.x)-abs(dir.y));
+ vec2 o=q;
+ for(int i=0;i<6;i++){float d=near(o)-matteSettings.w;o=q-d*(dir+(q-.5)*zoom);}
+ return clamp(o,0.,1.);
+}
+// Apply subject separation and depth after colour effects.
+vec4 separate(vec2 p,vec4 tex){
+ if(matteMode==0)return tex;
+ if(matteMode==3)return vec4(vec3(near(p)),tex.a);
+ if(matteMode==4){
+  float coc=smoothstep(.03,.5,abs(near(p)-matteSettings.w))*matteSettings.z;
+  if(coc<.01)return tex;
+  vec4 sum=tex;float w=1.;
+  for(int i=0;i<40;i++){
+   float a=float(i)*2.4,r=sqrt((float(i)+.5)/40.);
+   vec2 o=p+vec2(cos(a),sin(a)*1.4)*r*coc*.045;
+   float k=mix(.06,1.,smoothstep(.02,.35,abs(near(o)-matteSettings.w)));
+   vec4 s=texture(source,o);k*=1.+2.*smoothstep(.75,1.,max(s.r,max(s.g,s.b)));
+   sum+=s*k;w+=k;
+  }
+  return sum/w;
+ }
+ if(matteMode==5)return tex;
+ float m=subjectAt(p);if(matteMode==2)m=1.-m;
+ if(backdrop==0){tex.a*=m;return tex;}
+ vec3 back=backColour;
+ if(backdrop==3)back=vec3(dot(tex.rgb,vec3(.299,.587,.114)));
+ if(backdrop==2){
+  vec3 sum=vec3(0.);float w=.0001;
+  for(int i=0;i<48;i++){
+   float a=float(i)*2.4,r=sqrt((float(i)+.5)/48.);vec2 o=p+vec2(cos(a),sin(a)*1.4)*r*.055;
+   float s=texture(matte,o).r;if(matteMode==2)s=1.-s;float k=1.-s*.97;
+   sum+=texture(source,o).rgb*k;w+=k;
+  }
+  back=sum/w;
+ }
+ tex.rgb=mix(back,tex.rgb,m);
+ return tex;
 }
 vec3 particles(vec2 p){
  vec3 sum=vec3(0.);
@@ -70,9 +135,21 @@ export function studioUniforms(
   c: Clip,
   f: number,
   warp: number,
+  planes: { subject: boolean; depth: boolean },
 ) {
-  const r = c.rig ?? {},
-    t = local(c, f),
+  const raw = c.rig ?? {},
+    t = local(c, f)
+  const lift = (k: 'glow' | 'lens' | 'turbulence' | 'shock', d = 0) =>
+    Math.max(k === 'lens' ? -1.5 : 0, Math.min(2, (raw[k] ?? d) + reactAt(c, k, t)))
+  const r = raw.react?.length
+      ? {
+          ...raw,
+          glow: lift('glow'),
+          lens: lift('lens'),
+          turbulence: lift('turbulence'),
+          shock: lift('shock'),
+        }
+      : raw,
     pins = r.pins ?? []
   gl.uniform4f(at('optical'), (r.lens ?? 0) + warp, r.turbulence ?? 0, r.shock ?? 0, t)
   gl.uniform4f(at('lightFX'), r.glow ?? 0, r.threshold ?? 0.65, r.radius ?? 0.4, 0)
@@ -83,6 +160,23 @@ export function studioUniforms(
   gl.uniform4fv(at('eraseBox'), r.erase ?? [-1, -1, -1, -1])
   gl.uniform1i(at('particleKind'), names.indexOf(r.particles ?? 'Off'))
   gl.uniform1f(at('particleDensity'), r.density ?? 0.5)
+  const ai = r.ai ?? 'Off',
+    mode = { Off: 0, Subject: 1, Background: 2, Depth: 3, Focus: 4, Parallax: 5 }[ai]
+  const ready = mode === 1 || mode === 2 ? planes.subject : planes.depth
+  gl.uniform1i(at('matteMode'), ready ? mode : 0)
+  gl.uniform4f(at('matteSettings'), r.edge ?? 0, r.feather ?? 0.1, r.depth ?? 0.6, r.focus ?? 0.8)
+  gl.uniform1i(at('backdrop'), ['None', 'Colour', 'Blur', 'Grey'].indexOf(r.backdrop ?? 'None'))
+  gl.uniform3fv(
+    at('backColour'),
+    [1, 3, 5].map((i) => parseInt((r.back ?? '#16181d').slice(i, i + 2), 16) / 255),
+  )
+  const k = c.length > 1 ? Math.max(0, Math.min(1, (f - c.start) / (c.length - 1))) : 0,
+    a = (r.depth ?? 0.6) * 0.09,
+    eased = k * k * (3 - 2 * k) * 2 - 1
+  if (r.move === 'Slide') gl.uniform4f(at('depthSettings'), a * eased, 0, 0, 0)
+  else if (r.move === 'Orbit')
+    gl.uniform4f(at('depthSettings'), a * Math.cos(k * 6.283), a * 0.6 * Math.sin(k * 6.283), 0, 0)
+  else gl.uniform4f(at('depthSettings'), 0, 0, (r.depth ?? 0.6) * 0.5 * (eased + 1) * -0.5, 0)
   gl.uniform1i(at('pinCount'), pins.length)
   if (pins.length) {
     gl.uniform4fv(

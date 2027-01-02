@@ -353,7 +353,12 @@ export class Pictures {
         l.echo = await readFile(join(part(root, a, i), (i % chunk) + '.png'))
       }
     for (const l of result)
-      if (l.clip.matte) {
+      if (
+        l.clip.matte ||
+        (!l.clip.title &&
+          (['Subject', 'Background'].includes(l.clip.rig?.ai ?? '') ||
+            l.clip.effects?.some((x) => x.mask === 'Subject' || x.mask === 'Background')))
+      ) {
         const a = assets[l.clip.media],
           i =
             a.info.kind === 'image'
@@ -363,6 +368,28 @@ export class Pictures {
         if (!(await exists(path))) throw Error('Matte not ready. Build the subject matte first.')
         l.mask = await readFile(path)
       }
+    // Echo, time displacement and motion blur read neighbouring proxy images.
+    for (const l of result) {
+      const c = l.clip,
+        a = assets[c.media]
+      if (c.title || a.info.kind !== 'video') continue
+      const still = (src: number) => {
+        const i = clamp(Math.round(src), 0, a.info.frames - 1)
+        return readFile(join(part(root, a, i), (i % chunk) + '.png'))
+      }
+      const echo =
+        (c.rig?.echo ?? 0) > 0 || c.rig?.react?.some((r) => r.target === 'echo' && r.amount > 0)
+      if (echo || (c.rig?.time ?? 0) > 0)
+        l.past = await Promise.all(
+          Array.from({ length: 5 }, (_, i) =>
+            still(value(c, 'source', Math.max(c.start, f - (i + 1) * (c.rig?.delay ?? 3)))),
+          ),
+        )
+      if ((c.rig?.flow ?? 0) > 0) {
+        const src = value(c, 'source', f)
+        l.next = { bytes: await still(src + Math.max(1, c.rig?.step ?? 1)), t: 0 }
+      }
+    }
     const scale = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
     return {
       ratio: scale,

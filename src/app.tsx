@@ -2,7 +2,25 @@ import { Wire, type Mode as GuideMode } from './Wire'
 import { RigPanel } from './RigPanel'
 import './studio.css'
 import { AudioStudio } from './AudioStudio'
-import { Headphones } from 'lucide-react'
+import { AIPanel } from './AIPanel'
+import { TimePanel } from './TimePanel'
+import { ReactPanel, VelocityPanel } from './ReactPanel'
+import { NodeEditor } from './NodeEditor'
+import { Director } from './AutoEdit'
+import { Stage } from './Stage'
+import { SoundShelf, Templates, TextShelf, textLayer } from './Shelf'
+import {
+  Crosshair,
+  Eraser,
+  Grid3x3,
+  Headphones,
+  MousePointer2,
+  Move3d,
+  Pin,
+  Sparkles,
+  Spline,
+  Type,
+} from 'lucide-react'
 import { MovieDialog } from './MovieDialog'
 import { ProjectsPanel } from './ProjectsPanel'
 import { BrandPanel } from './BrandPanel'
@@ -80,6 +98,7 @@ import { Player, type Mode } from './player'
 import { Field } from './field'
 import { Timeline } from './timeline'
 import './app.css'
+import './ui.css'
 const review = import.meta.env.MODE === 'review'
 const api = window.studio
 function Btn({
@@ -114,7 +133,33 @@ const sizes = [
   [1080, 1920],
   [1920, 1080],
 ]
+type Shelf = 'Media' | 'Text' | 'Motion' | 'Effects' | 'Sounds'
+const shelves: [Shelf, ReactNode][] = [
+  ['Media', <FolderOpen />],
+  ['Text', <Type />],
+  ['Motion', <Move3d />],
+  ['Effects', <Sparkles />],
+  ['Sounds', <Music2 />],
+]
+type Tab = 'Text' | 'Layer' | 'Motion' | 'Effects' | 'Cutout' | 'Audio'
+const tabIcons: Record<Tab, ReactNode> = {
+  Text: <Type />,
+  Layer: <SlidersHorizontal />,
+  Motion: <Move3d />,
+  Effects: <Sparkles />,
+  Cutout: <Scissors />,
+  Audio: <Headphones />,
+}
+const guideTools: [GuideMode, string, ReactNode][] = [
+  ['Path', 'Draw a motion path', <Spline />],
+  ['Anchor', 'Move the pivot point', <Crosshair />],
+  ['3D axes', 'Move in 3D', <Move3d />],
+  ['Mesh', 'Warp with a grid', <Grid3x3 />],
+  ['Puppet', 'Bend with pins', <Pin />],
+  ['Eraser', 'Erase a small object', <Eraser />],
+]
 const rateText = (r: Rate) => String(+fps(r).toFixed(3))
+const dialogs = ['Export video', 'Sound studio', 'Node editor', 'Auto edit']
 function App({ initial }: { initial: State }) {
   const [s, setState] = useState(initial),
     [ids, select] = useState<string[]>(review && initial.p.clips.length ? [initial.p.clips[0].id] : []),
@@ -124,7 +169,13 @@ function App({ initial }: { initial: State }) {
       localStorage.getItem('flictzz-preview') === 'draft' ? 'draft' : 'half',
     ),
     [quality, setQuality] = useState<Mode>('half')
-  const [tool, setTool] = useState<GuideMode>('Off')
+  const [tool, setTool] = useState<GuideMode>('Off'),
+    [writing, setWriting] = useState(false),
+    [editing, setEditing] = useState(''),
+    [shelf, setShelf] = useState<Shelf>('Media'),
+    [tab, setTab] = useState<Tab>('Layer'),
+    [incoming, setIncoming] = useState<File[]>([]),
+    [toast, setToast] = useState('')
   const [zoom, setZoom] = useState(84),
     [snap, setSnap] = useState(true),
     [grid, setGrid] = useState(true)
@@ -132,7 +183,7 @@ function App({ initial }: { initial: State }) {
     [modal, setModal] = useState(''),
     [query, setQuery] = useState(''),
     [error, setError] = useState('')
-  const [layout, resize] = useState<number[]>(JSON.parse(localStorage.layout || '[282,282,294]'))
+  const [layout, resize] = useState<number[]>(JSON.parse(localStorage.layout || '[372,330,286]'))
   const [webgpu, setGpu] = useState('Checking'),
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState('')
@@ -268,12 +319,55 @@ function App({ initial }: { initial: State }) {
     if (playing) seek(player.current!.frame)
     setModal('Export video')
   }
+  function openPanel(name: string) {
+    if (playing) seek(player.current!.frame)
+    setModal(name)
+  }
   function studio() {
     if (playing) seek(player.current!.frame)
     setModal('Sound studio')
   }
   const commands: [string, string, () => void][] = [
+    [
+      'Select and move',
+      'V',
+      () => {
+        setTool('Off')
+        setWriting(false)
+      },
+    ],
+    [
+      'Add text',
+      'T',
+      () => {
+        if (playing) seek(f)
+        setTool('Off')
+        setWriting(true)
+      },
+    ],
+    [
+      'Duplicate clip',
+      'Ctrl+D',
+      () => {
+        if (!single) return
+        const track = uid(),
+          id = uid(),
+          old = find(p.tracks, single.track)
+        edit(
+          {
+            op: 'track',
+            value: { id: track, name: (old.name + ' copy').slice(0, 250), locked: false, muted: false },
+          },
+          { op: 'add', value: { ...structuredClone(single), id, track } },
+        )
+        select([id])
+      },
+    ],
     ['Sound studio', 'Shift+A', studio],
+    ['Auto edit', '', () => openPanel('Auto edit')],
+    ...(single
+      ? [['Node editor', '', () => openPanel('Node editor')] as [string, string, () => void]]
+      : []),
     ['New project', 'Ctrl+N', () => call({ type: 'new' })],
     ['Open project', 'Ctrl+O', review ? projects : () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
@@ -331,8 +425,10 @@ function App({ initial }: { initial: State }) {
       if (['Background jobs'].includes(commands[i][0])) commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (modal === 'Export video' || modal === 'Sound studio') return
+      if (dialogs.includes(modal)) return
       if (e.key === 'Escape') {
+        setWriting(false)
+        setTool('Off')
         setModal('')
         setError('')
         return
@@ -381,7 +477,54 @@ function App({ initial }: { initial: State }) {
       />
     )
   }
-  const filtered = p.media.filter((m) => m.name.toLowerCase().includes(filter.toLowerCase()))
+  // Tabs that make sense for the selected layer.
+  const sound = !!source && source.kind === 'audio' && !single?.title
+  const tabs: Tab[] = !single
+    ? []
+    : single.title
+      ? ['Text', 'Layer', 'Motion', 'Effects']
+      : sound
+        ? ['Layer', 'Audio']
+        : ['Layer', 'Motion', 'Effects', 'Cutout', ...(source!.audio ? (['Audio'] as const) : [])]
+  const shown: Tab = tabs.includes(tab) ? tab : tabs[0]
+  useEffect(() => {
+    if (single?.title) setTab('Text')
+    setTool('Off')
+  }, [single?.id])
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(''), 3200)
+    return () => clearTimeout(id)
+  }, [toast])
+  const shelfProps = {
+    s,
+    f,
+    c: single,
+    edit,
+    patch,
+    select,
+    warn,
+    applied: (name: string) => setToast(name + ' added'),
+  }
+  function addText(at?: [number, number]) {
+    try {
+      const { commands, id } = textLayer(
+        s,
+        f,
+        { font: 'Archivo Black', size: Math.round(p.width / 11), animate: 'None', width: 0 },
+        'Your text',
+        at,
+      )
+      edit(...commands)
+      select([id])
+      setEditing(id)
+    } catch (e) {
+      warn(e)
+    }
+  }
+  const filtered = p.media.filter(
+    (m) => m.id !== 'demoBlank' && m.name.toLowerCase().includes(filter.toLowerCase()),
+  )
   const matches = commands.filter((c) => c[0].toLowerCase().includes(query.toLowerCase()))
   const style = {
     '--a': Math.min(layout[0], innerWidth * 0.3) + 'px',
@@ -399,10 +542,16 @@ function App({ initial }: { initial: State }) {
         e.preventDefault()
         e.stopPropagation()
         if (busy || modal) return
+        const files = [...e.dataTransfer.files]
+        if (files.some((x) => /\.(zip|ttf|otf|woff2?)$/i.test(x.name))) {
+          setShelf('Sounds')
+          setIncoming(files)
+          return
+        }
         setBusy(true)
         setError('')
         try {
-          const next = await api.drop([...e.dataTransfer.files])
+          const next = await api.drop(files)
           setState(next)
           const first = next.p.clips.find((x) => !p.clips.some((c) => c.id === x.id))
           if (first) {
@@ -488,6 +637,10 @@ function App({ initial }: { initial: State }) {
             Desktop source ↗
           </a>
         )}
+        <Btn label="Auto edit" on={() => openPanel('Auto edit')} disabled={busy}>
+          <Clapperboard />
+          Auto edit
+        </Btn>
         <Btn label="Sound studio" on={studio} disabled={busy}>
           <Headphones />
           Sound
@@ -515,117 +668,198 @@ function App({ initial }: { initial: State }) {
       </header>
       <section className="workspace">
         <aside className="bin">
-          <div className="bar">
-            <FolderOpen />
-            <strong>Media</strong>
-            <span className="count">{p.media.length}</span>
-            <div className="grow" />
-            <Btn label="Toggle list or grid" on={() => setGrid(!grid)}>
-              {grid ? <Rows3 /> : <Grid2x2 />}
-            </Btn>
+          <div className="rail" role="tablist" aria-label="Library" aria-orientation="vertical">
+            {shelves
+              .filter(([k]) => review || k !== 'Sounds')
+              .map(([k, icon], i, all) => (
+                <button
+                  key={k}
+                  role="tab"
+                  id={'shelf-' + k}
+                  aria-selected={shelf === k}
+                  aria-controls="shelfPanel"
+                  tabIndex={shelf === k ? 0 : -1}
+                  onClick={() => setShelf(k)}
+                  onKeyDown={(e) => {
+                    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+                    if (!d) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const next = all[(i + d + all.length) % all.length][0]
+                    setShelf(next)
+                    document.getElementById('shelf-' + next)?.focus()
+                  }}
+                >
+                  {icon}
+                  {k}
+                </button>
+              ))}
           </div>
-          <div className="binTools">
-            <label className="search">
-              <Search />
-              <input
-                placeholder="Search media"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-            </label>
-            <Btn
-              label={'Import media'}
-              on={() => call({ type: 'import' })}
-              disabled={busy}
-              styleName="outline"
-            >
-              {busy ? <LoaderCircle /> : <Plus />}Import
-            </Btn>
-          </div>
-          {!p.media.length ? (
-            <div className="empty">
-              <div className="emptyIcon">
-                <FolderInput size={33} />
-              </div>
-              <strong>Bring in your footage</strong>
-              <span>Video, images and audio</span>
-              <button disabled={busy} onClick={() => call({ type: 'import' })}>
-                Choose files <kbd>Ctrl I</kbd>
-              </button>
+          <div className="shelfPanel" id="shelfPanel" role="tabpanel" aria-labelledby={'shelf-' + shelf}>
+            <div className="bar">
+              <strong>{shelf}</strong>
+              {shelf === 'Media' && <span className="count">{filtered.length}</span>}
+              <div className="grow" />
+              {shelf === 'Media' && (
+                <Btn label="Toggle list or grid" on={() => setGrid(!grid)}>
+                  {grid ? <Rows3 /> : <Grid2x2 />}
+                </Btn>
+              )}
             </div>
-          ) : (
-            <div className={'mediaList ' + (grid ? 'grid' : '')}>
-              {filtered.map((m) => {
-                const lost = s.missing.includes(m.id),
-                  ok = s.ready.includes(m.id)
-                return (
-                  <div
-                    key={m.id}
-                    className="asset"
-                    draggable={ok}
-                    onDragStart={(e) => e.dataTransfer.setData('application/x-flz', m.id)}
-                    onDoubleClick={() => ok && add(m.id)}
-                    title={m.name + ' · ' + m.width + ' × ' + m.height + ' · ' + m.frames + ' frames'}
+            {shelf === 'Text' && <TextShelf {...shelfProps} startEditing={setEditing} />}
+            {shelf === 'Motion' && <Templates key="motion" {...shelfProps} kind="motion" />}
+            {shelf === 'Effects' && <Templates key="effects" {...shelfProps} kind="effects" />}
+            {shelf === 'Sounds' && (
+              <SoundShelf {...shelfProps} incoming={incoming} taken={() => setIncoming([])} />
+            )}
+            {shelf === 'Media' && (
+              <>
+                <div className="binTools">
+                  <label className="search">
+                    <Search />
+                    <input
+                      placeholder="Search media"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    />
+                  </label>
+                  <Btn
+                    label={'Import media'}
+                    on={() => call({ type: 'import' })}
+                    disabled={busy}
+                    styleName="outline"
                   >
-                    <div className="thumb">
-                      {s.thumbs[m.id] ? (
-                        <img src={s.thumbs[m.id]} />
-                      ) : m.kind === 'audio' ? (
-                        <Music2 />
-                      ) : m.kind === 'image' ? (
-                        <Still />
-                      ) : (
-                        <Film />
-                      )}
-                      <small>
-                        {ok ? timecode(m.frames, p.rate).slice(3) : lost ? 'Missing' : 'Proxy'}
-                      </small>
+                    {busy ? <LoaderCircle /> : <Plus />}Import
+                  </Btn>
+                </div>
+                {!p.media.some((m) => m.id !== 'demoBlank') ? (
+                  <div className="empty">
+                    <div className="emptyIcon">
+                      <FolderInput size={33} />
                     </div>
-                    <span>
-                      {m.name}
-                      {review && m.kind === 'video' && !m.audio ? ' · No audio' : ''}
-                    </span>
-                    {lost ? (
-                      <button onClick={() => call({ type: 'relink', id: m.id })}>Relink</button>
-                    ) : (
-                      <Btn label={'Append ' + m.name} disabled={!ok} on={() => add(m.id)}>
-                        <Plus />
-                      </Btn>
-                    )}
+                    <strong>Bring in your footage</strong>
+                    <span>Video, images and audio</span>
+                    <button disabled={busy} onClick={() => call({ type: 'import' })}>
+                      Choose files <kbd>Ctrl I</kbd>
+                    </button>
                   </div>
-                )
-              })}
-              {!filtered.length && <p>No matching media.</p>}
-            </div>
-          )}
-          <div className="hint">
-            {review
-              ? busy
-                ? progress || 'Reading local files…'
-                : 'Drop videos, audio or images here'
-              : p.media.length
-                ? 'Double-click to append to a track'
-                : 'Local media only'}
+                ) : (
+                  <div className={'mediaList ' + (grid ? 'grid' : '')}>
+                    {filtered.map((m) => {
+                      const lost = s.missing.includes(m.id),
+                        ok = s.ready.includes(m.id)
+                      return (
+                        <div
+                          key={m.id}
+                          className="asset"
+                          draggable={ok}
+                          onDragStart={(e) => e.dataTransfer.setData('application/x-flz', m.id)}
+                          onDoubleClick={() => ok && add(m.id)}
+                          title={
+                            m.name + ' · ' + m.width + ' × ' + m.height + ' · ' + m.frames + ' frames'
+                          }
+                        >
+                          <div className="thumb">
+                            {s.thumbs[m.id] ? (
+                              <img src={s.thumbs[m.id]} />
+                            ) : m.kind === 'audio' ? (
+                              <Music2 />
+                            ) : m.kind === 'image' ? (
+                              <Still />
+                            ) : (
+                              <Film />
+                            )}
+                            <small>
+                              {ok ? timecode(m.frames, p.rate).slice(3) : lost ? 'Missing' : 'Proxy'}
+                            </small>
+                          </div>
+                          <span>
+                            {m.name}
+                            {review && m.kind === 'video' && !m.audio ? ' · No audio' : ''}
+                          </span>
+                          {lost ? (
+                            <button onClick={() => call({ type: 'relink', id: m.id })}>Relink</button>
+                          ) : (
+                            <Btn label={'Append ' + m.name} disabled={!ok} on={() => add(m.id)}>
+                              <Plus />
+                            </Btn>
+                          )}
+                        </div>
+                      )
+                    })}
+                    {!filtered.length && <p>No matching media.</p>}
+                  </div>
+                )}
+                <div className="hint">
+                  {review
+                    ? busy
+                      ? progress || 'Reading local files…'
+                      : 'Drop videos, audio or images here'
+                    : p.media.length
+                      ? 'Double-click to append to a track'
+                      : 'Local media only'}
+                </div>
+              </>
+            )}
           </div>
         </aside>
         {divider(0)}
         <section className="viewer">
           <div className="bar">
-            <Monitor />
-            <strong>Viewer</strong>
-            {single && (single.title || source?.kind !== 'audio') && (
+            <div className="toolset" role="toolbar" aria-label="Viewer tools">
               <Btn
-                label="Wireframe"
-                active={tool !== 'Off'}
+                label="Select and move (V)"
+                active={tool === 'Off' && !writing}
                 on={() => {
-                  if (playing) seek(f)
-                  setTool(tool === 'Off' ? 'Transform' : 'Off')
+                  setTool('Off')
+                  setWriting(false)
                 }}
               >
-                <Maximize />
-                {tool === 'Off' ? 'Wire' : tool}
+                <MousePointer2 />
               </Btn>
-            )}
+              <Btn
+                label="Add text (T)"
+                active={writing}
+                on={() => {
+                  if (playing) seek(f)
+                  setTool('Off')
+                  setWriting(!writing)
+                }}
+              >
+                <Type />
+              </Btn>
+              <i />
+              {guideTools.map(([k, label, icon]) => (
+                <Btn
+                  key={k}
+                  label={label}
+                  active={tool === k}
+                  disabled={!single || sound || !!single.rig?.controller}
+                  on={() => {
+                    if (playing) seek(f)
+                    setWriting(false)
+                    if (single && (f < single.start || f >= end(single))) seek(single.start)
+                    setTool(tool === k ? 'Off' : k)
+                    if (k === 'Mesh' && !single!.rig?.grid)
+                      patch({
+                        rig: {
+                          ...single!.rig,
+                          grid: 3,
+                          pins: Array.from({ length: 9 }, (_, n) => ({
+                            x: 0.018 + (0.964 * (n % 3)) / 2,
+                            y: 0.018 + (0.964 * Math.floor(n / 3)) / 2,
+                            r: 0.4,
+                            u: [],
+                            v: [],
+                          })),
+                        },
+                      })
+                  }}
+                >
+                  {icon}
+                </Btn>
+              ))}
+            </div>
             {playing && (
               <span title="Canvas frames presented in the last second" className="fps">
                 {player.current?.presentations} fps
@@ -667,6 +901,12 @@ function App({ initial }: { initial: State }) {
                 width: 'min(100cqw, ' + (100 * p.width) / p.height + 'cqh)',
               }}
             />
+            {!blocked && !playing && tool === 'Off' && (total > 0 || writing) && (
+              <Stage
+                {...{ p, f, c: single, writing, editing, setEditing, select, patch, edit, addText }}
+                stopWriting={() => setWriting(false)}
+              />
+            )}
             {single &&
               !blocked &&
               !playing &&
@@ -676,7 +916,7 @@ function App({ initial }: { initial: State }) {
               f < end(single) && (
                 <Wire key={single.id} p={p} c={single} f={f} mode={tool} patch={patch} />
               )}
-            {((!total && !s.reference?.shots.length) || blocked) && (
+            {((!total && !writing && !s.reference?.shots.length) || blocked) && (
               <div className="placeholder">
                 <Clapperboard size={32} />
                 <strong>
@@ -733,9 +973,45 @@ function App({ initial }: { initial: State }) {
               </Btn>
             )}
           </div>
-          <div className="properties">
-            <BrandPanel p={p} c={single} edit={edit} canvas={canvas.current} select={select} />
-            {!review && <ReferencePanel {...{ s, edit, call, seek, f, single }} />}
+          {single && (
+            <div className="tabs" role="tablist" aria-label="Properties">
+              {tabs.map((k, i) => (
+                <button
+                  key={k}
+                  role="tab"
+                  id={'tab-' + k}
+                  aria-selected={shown === k}
+                  aria-controls="tabPanel"
+                  tabIndex={shown === k ? 0 : -1}
+                  onClick={() => setTab(k)}
+                  onKeyDown={(e) => {
+                    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+                    if (!d) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const next = tabs[(i + d + tabs.length) % tabs.length]
+                    setTab(next)
+                    document.getElementById('tab-' + next)?.focus()
+                  }}
+                >
+                  {tabIcons[k]}
+                  {k}
+                </button>
+              ))}
+            </div>
+          )}
+          <div
+            className="properties"
+            id="tabPanel"
+            role={single ? 'tabpanel' : undefined}
+            aria-labelledby={single ? 'tab-' + shown : undefined}
+          >
+            <div hidden={!!single && shown !== 'Layer'}>
+              <BrandPanel p={p} c={single} edit={edit} canvas={canvas.current} select={select} />
+            </div>
+            {!review && (!single || shown === 'Layer') && (
+              <ReferencePanel {...{ s, edit, call, seek, f, single }} />
+            )}
             {single && source ? (
               <div
                 key={single.id}
@@ -771,95 +1047,170 @@ function App({ initial }: { initial: State }) {
                   <Film />
                   <strong>{single.title?.text ?? source.name}</strong>
                 </div>
-                <RigPanel
-                  {...{ s, c: single, f, seek, edit, patch, call, warn, snap, select, tool, setTool }}
-                />
-                <MotionPanel {...{ s, c: single, f, seek, edit, patch, call, warn, snap }} />
-                <LookPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
-                <CutPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
-                <h3>Transform</h3>
-                <Field
-                  name="Position X"
-                  unit="px"
-                  value={single.x}
-                  reset={0}
-                  change={(x) => patch({ x })}
-                />
-                <Field
-                  name="Position Y"
-                  unit="px"
-                  value={single.y}
-                  reset={0}
-                  change={(y) => patch({ y })}
-                />
-                <Field
-                  name="Scale"
-                  unit="%"
-                  value={single.scale * 100}
-                  reset={100}
-                  change={(v) => patch({ scale: v / 100 })}
-                />
-                <Field
-                  name="Rotation"
-                  unit="°"
-                  value={single.rotation}
-                  reset={0}
-                  change={(rotation) => patch({ rotation })}
-                />
-                <Field
-                  name="Opacity"
-                  unit="%"
-                  value={single.opacity * 100}
-                  reset={100}
-                  change={(v) => patch({ opacity: v / 100 })}
-                />
-                {source.audio && (
-                  <Field
-                    name="Volume"
-                    unit="%"
-                    value={single.volume * 100}
-                    reset={100}
-                    change={(v) => patch({ volume: v / 100 })}
+                {shown === 'Motion' && (
+                  <>
+                    <RigPanel
+                      {...{
+                        s,
+                        c: single,
+                        f,
+                        seek,
+                        edit,
+                        patch,
+                        call,
+                        warn,
+                        snap,
+                        select,
+                        tool,
+                        setTool,
+                      }}
+                    />
+                    <MotionPanel
+                      part="motion"
+                      {...{ s, c: single, f, seek, edit, patch, call, warn, snap }}
+                    />
+                    <VelocityPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
+                    <TimePanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
+                  </>
+                )}
+                {shown === 'Audio' && (
+                  <>
+                    <MotionPanel
+                      part="audio"
+                      {...{ s, c: single, f, seek, edit, patch, call, warn, snap }}
+                    />
+                    <button className="wide" onClick={studio}>
+                      <Headphones /> Open sound studio
+                    </button>
+                  </>
+                )}
+                {shown === 'Cutout' && (
+                  <>
+                    <AIPanel
+                      {...{
+                        s,
+                        c: single,
+                        f,
+                        patch,
+                        edit,
+                        call,
+                        warn,
+                        select,
+                        snap,
+                        tool,
+                        setTool,
+                        seek,
+                      }}
+                      repaint={() => void player.current!.paint()}
+                    />
+                    <CutPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
+                  </>
+                )}
+                {(shown === 'Text' || shown === 'Effects') && (
+                  <LookPanel
+                    key={shown}
+                    part={shown === 'Text' ? 'text' : 'effects'}
+                    {...{ s, c: single, f, patch, edit, call, warn, select, snap }}
+                    nodes={() => openPanel('Node editor')}
                   />
                 )}
-                <h3>Timing</h3>
-                <Field
-                  name="Start"
-                  unit="fr"
-                  value={single.start}
-                  reset={0}
-                  change={(start) => patch({ start })}
-                />
-                <Field
-                  name="Duration"
-                  unit="fr"
-                  value={single.length}
-                  reset={source.frames - single.offset}
-                  change={(length) => patch({ length })}
-                />
-                {source.kind !== 'image' && (
-                  <Field
-                    name="Source in"
-                    unit="fr"
-                    value={single.offset}
-                    reset={0}
-                    change={(offset) => patch({ offset })}
-                  />
+                {shown === 'Effects' && (
+                  <ReactPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
                 )}
-                {p.media.length > 1 && (
-                  <label className="stack">
-                    Replace source
-                    <select
-                      value={single.media}
-                      onChange={(e) => edit({ op: 'replace', id: single.id, media: e.target.value })}
-                    >
-                      {p.media.map((m) => (
-                        <option value={m.id} key={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                {shown === 'Layer' && (
+                  <>
+                    <h3>Transform</h3>
+                    <Field
+                      name="Position X"
+                      unit="px"
+                      value={single.x}
+                      reset={0}
+                      change={(x) => patch({ x })}
+                    />
+                    <Field
+                      name="Position Y"
+                      unit="px"
+                      value={single.y}
+                      reset={0}
+                      change={(y) => patch({ y })}
+                    />
+                    <Field
+                      name="Scale"
+                      unit="%"
+                      value={single.scale * 100}
+                      reset={100}
+                      change={(v) => patch({ scale: v / 100 })}
+                    />
+                    <Field
+                      name="Rotation"
+                      unit="°"
+                      value={single.rotation}
+                      reset={0}
+                      change={(rotation) => patch({ rotation })}
+                    />
+                    <Field
+                      name="Opacity"
+                      unit="%"
+                      value={single.opacity * 100}
+                      reset={100}
+                      change={(v) => patch({ opacity: v / 100 })}
+                    />
+                    {source.audio && (
+                      <Field
+                        name="Volume"
+                        unit="%"
+                        value={single.volume * 100}
+                        reset={100}
+                        change={(v) => patch({ volume: v / 100 })}
+                      />
+                    )}
+                    <h3>Timing</h3>
+                    <Field
+                      name="Start"
+                      unit="fr"
+                      value={single.start}
+                      reset={0}
+                      change={(start) => patch({ start })}
+                    />
+                    <Field
+                      name="Duration"
+                      unit="fr"
+                      value={single.length}
+                      reset={source.frames - single.offset}
+                      change={(length) => patch({ length })}
+                    />
+                    {source.kind !== 'image' && (
+                      <Field
+                        name="Source in"
+                        unit="fr"
+                        value={single.offset}
+                        reset={0}
+                        change={(offset) => patch({ offset })}
+                      />
+                    )}
+                    {p.media.length > 1 && (
+                      <label className="stack">
+                        Replace source
+                        <select
+                          value={single.media}
+                          onChange={(e) => edit({ op: 'replace', id: single.id, media: e.target.value })}
+                        >
+                          {p.media.map((m) => (
+                            <option value={m.id} key={m.id}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {!single.title && !sound && (
+                      <LookPanel
+                        key="captions"
+                        part="text"
+                        {...{ s, c: single, f, patch, edit, call, warn, select, snap }}
+                      />
+                    )}
+                  </>
                 )}
               </div>
             ) : (
@@ -1059,7 +1410,24 @@ function App({ initial }: { initial: State }) {
           close={() => setModal('')}
         />
       )}
-      {modal && modal !== 'Sound studio' && modal !== 'Export video' && (
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast}</span>
+          <button
+            onClick={() => {
+              void call({ type: 'undo', revision })
+              setToast('')
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      {modal === 'Node editor' && single && source && (single.title || source.kind !== 'audio') && (
+        <NodeEditor s={s} c={single} patch={patch} close={() => setModal('')} />
+      )}
+      {modal === 'Auto edit' && <Director {...{ s, edit, seek }} close={() => setModal('')} />}
+      {modal && !dialogs.includes(modal) && (
         <div
           className="overlay"
           onMouseDown={(e) => {

@@ -35,16 +35,33 @@ export const cutoutProps = {
   pin: z.array(trackFrame).max(50000).optional(),
 }
 export function behind(c: Clip, text: string): Command[] {
-  if (c.title || (!c.matte && !c.green && !c.masks?.length))
+  const ai = c.rig?.ai === 'Subject'
+  if (c.title || (!c.matte && !c.green && !c.masks?.length && !ai))
     throw Error('Apply a matte, green key or mask first.')
   const track = crypto.randomUUID()
   return [
-    { op: 'update', id: c.id, value: { matte: false, green: null, masks: [] } },
+    {
+      op: 'update',
+      id: c.id,
+      value: {
+        matte: false,
+        green: null,
+        masks: [],
+        ...(ai ? { rig: { ...c.rig, ai: 'Off' as const, backdrop: 'None' as const } } : {}),
+      },
+    },
     ...titles(c, [{ start: c.start, end: c.start + c.length, text }]),
     { op: 'track', value: { id: track, name: 'Foreground', locked: false, muted: false } },
     {
       op: 'add',
-      value: { ...c, volume: 0, keys: { ...c.keys, volume: [] }, track, id: crypto.randomUUID() },
+      value: {
+        ...c,
+        ...(ai ? { rig: { ...c.rig, backdrop: 'None' as const } } : {}),
+        volume: 0,
+        keys: { ...c.keys, volume: [] },
+        track,
+        id: crypto.randomUUID(),
+      },
     },
   ]
 }
@@ -96,7 +113,17 @@ export function maskBitmap(c: Clip, f: number, w: number, h: number) {
       g.strokeStyle = m.shape === 'Keep' ? '#ff0000' : '#000000'
       if (m.points.length === 1) g.lineTo(x * w + 0.01, y * h)
       g.stroke()
-    } else g.fill()
+    } else {
+      g.fill()
+      // Grow or shrink the animated outline.
+      const grow = c.rig?.expand ?? 0
+      if (grow) {
+        g.lineWidth = Math.abs(grow) * w * 0.2
+        g.globalCompositeOperation = grow > 0 ? 'source-over' : 'destination-out'
+        g.stroke()
+        g.globalCompositeOperation = 'source-over'
+      }
+    }
   }
   return canvas
 }

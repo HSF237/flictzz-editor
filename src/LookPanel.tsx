@@ -1,8 +1,19 @@
-import { TypeStyles } from './TypeStyles'
+import { Slider } from './knob'
 import { FontMaker } from './FontMaker'
 import { animations } from './look'
 import { useState, useRef } from 'react'
-import { fonts, kinds, blends, transitions, parseCube, titles, type Title } from './look'
+import {
+  dropFx,
+  isGraph,
+  wireFx,
+  fonts,
+  kinds,
+  blends,
+  transitions,
+  parseCube,
+  titles,
+  type Title,
+} from './look'
 import { insert, local, interpolate, snapFrame } from './motion'
 import type { Clip, Command } from './model'
 import type { State, Request } from './shared'
@@ -26,6 +37,8 @@ const looks: Record<string, NonNullable<Clip['effects']>> = {
   ],
 }
 export type Panel = {
+  nodes?: () => void
+  part?: 'text' | 'effects'
   s: State
   c: Clip
   f: number
@@ -36,10 +49,26 @@ export type Panel = {
   select: (x: string[]) => void
   snap: boolean
 }
-export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Panel) {
+export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap, nodes, part }: Panel) {
   const [name, setName] = useState(''),
     [effect, choose] = useState<(typeof kinds.options)[number]>('Glow'),
     scope = useRef<HTMLCanvasElement>(null)
+  // In a wired graph, new effects continue from the current output.
+  const append = (items: NonNullable<Clip['effects']>) => {
+    if (!isGraph(fx)) return patch({ effects: [...fx, ...items] })
+    const list = wireFx(fx),
+      from = list.findIndex((x) => x.out)
+    patch({
+      effects: [
+        ...list.map((x) => ({ ...x, out: undefined })),
+        ...items.map((x, i) => ({
+          ...x,
+          in: i ? list.length + i - 1 : from,
+          out: i === items.length - 1 || undefined,
+        })),
+      ],
+    })
+  }
   const t = c.title,
     media = s.p.media.find((m) => m.id === c.media)!,
     fx = c.effects ?? [],
@@ -48,20 +77,38 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
     .reverse()
     .find((j) => j.status === 'done' && j.name === 'transcribe · ' + media.name)
   const desktop = import.meta.env.MODE !== 'review'
-  const field = (k: keyof Title) => (
-    <Field
-      name={k}
-      key={k}
-      value={Number(t?.[k])}
-      change={(v) => change({ [k]: v })}
-      reset={Number(({ size: 100, width: 2, shadow: 0.4, interval: 3, duration: 12 } as any)[k] ?? 0)}
-    />
-  )
+  const ranges: Partial<Record<keyof Title, [string, number, number, number]>> = {
+    width: ['Outline', 0, 60, 1],
+    glow: ['Glow', 0, 1, 0.01],
+    shadow: ['Shadow', 0, 1, 0.01],
+    depth: ['3D depth', 0, 50, 1],
+    bevel: ['Shine', 0, 1, 0.01],
+    texture: ['Scan lines', 0, 1, 0.01],
+    path: ['Curve', -1, 1, 0.01],
+    interval: ['Letter delay', 1, 30, 1],
+    duration: ['Length', 1, 120, 1],
+    tracking: ['Spacing', -50, 180, 1],
+    slant: ['Slant', -1, 1, 0.01],
+  }
+  const field = (k: keyof Title) => {
+    const [name, min, max, step] = ranges[k]!
+    return (
+      <Slider
+        key={k}
+        name={name}
+        min={min}
+        max={max}
+        step={step}
+        v={Number(t?.[k])}
+        on={(v) => change({ [k]: v })}
+      />
+    )
+  }
   const colour = (k: 'fill' | 'second' | 'stroke') => (
-    <label key={k}>
-      {k}
+    <label key={k} className="colourPick">
+      {{ fill: 'Colour', second: 'Lower half', stroke: 'Outline' }[k]}
       <input
-        aria-label={k}
+        aria-label={{ fill: 'Colour', second: 'Lower half colour', stroke: 'Outline colour' }[k]}
         type="color"
         value={t?.[k] ?? '#ff6633'}
         onChange={(e) => change({ [k]: e.target.value })}
@@ -79,12 +126,11 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
   }
   return (
     <>
-      <details className="tools" open={!!t}>
-        <summary>Type &amp; captions</summary>
+      <details className="tools" hidden={part !== 'text'} open={!!t || undefined}>
+        <summary>{t ? 'Text' : 'Captions'}</summary>
         {!t && <button onClick={add}>Add title layer</button>}
         {t && (
           <>
-            <TypeStyles change={change} />
             <textarea
               aria-label="Title text"
               key={t.text}
@@ -135,16 +181,33 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
               {colour('stroke')}
               {t.second && <button onClick={() => change({ second: undefined })}>Solid</button>}
             </div>
-            {(['size', 'width', 'glow', 'shadow', 'depth', 'bevel', 'texture', 'path'] as const).map(
-              field,
-            )}
+            <Field
+              name="Size"
+              unit="px"
+              value={t.size}
+              reset={100}
+              change={(size) => change({ size: Math.max(4, Math.min(1500, size)) })}
+            />
+            {(['width', 'tracking', 'slant', 'path'] as const).map(field)}
+            <h3>Finish</h3>
+            {(['glow', 'shadow', 'depth', 'bevel', 'texture'] as const).map(field)}
+            <h3>Animation</h3>
             <select
               aria-label="Animate text"
               value={t.animate}
               onChange={(e) => change({ animate: e.target.value as Title['animate'] })}
             >
               {['None', 'Character', 'Word', 'Line'].map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {
+                    {
+                      None: 'No animation',
+                      Character: 'Letter by letter',
+                      Word: 'Word by word',
+                      Line: 'Line by line',
+                    }[x]
+                  }
+                </option>
               ))}
             </select>
             {t.animate !== 'None' && field('interval')}
@@ -163,8 +226,6 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
               ))}
             </select>
             {field('duration')}
-            {field('tracking')}
-            {field('slant')}
             <FontMaker apply={change} text={t.text} warn={warn} />
           </>
         )}
@@ -188,8 +249,8 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
           </div>
         )}
       </details>
-      {(t || media.kind !== 'audio') && (
-        <details className="tools">
+      {part === 'effects' && (t || media.kind !== 'audio') && (
+        <details className="tools" open>
           <summary>Effects &amp; colour</summary>
           <div className="toolrow">
             {Object.entries(looks).map(([name, items]) => (
@@ -197,7 +258,7 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
                 title="Append preset to effect stack"
                 key={name}
                 disabled={fx.length + items.length > 32}
-                onClick={() => patch({ effects: [...fx, ...items] })}
+                onClick={() => append(items)}
               >
                 {name}
               </button>
@@ -210,14 +271,14 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
               onChange={(e) => choose(e.target.value as typeof effect)}
             >
               {kinds.options
+                .filter((x) => x !== 'Merge')
                 .filter((x) => x !== 'Echo' || (desktop && !t && media.kind === 'video'))
                 .map((x) => (
                   <option key={x}>{x}</option>
                 ))}
             </select>
-            <button onClick={() => patch({ effects: [...fx, { type: effect, amount: 0.65 }] })}>
-              Add effect
-            </button>
+            <button onClick={() => append([{ type: effect, amount: 0.65 }])}>Add effect</button>
+            {nodes && <button onClick={nodes}>Node editor</button>}
           </div>
           {fx.map((v, i) => {
             const update = (data: Partial<typeof v>) =>
@@ -247,7 +308,7 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
                   {v.keys?.length && (
                     <button onClick={() => update({ keys: undefined })}>Clear keys</button>
                   )}
-                  {!!i && (
+                  {!!i && !isGraph(fx) && (
                     <button
                       onClick={() => {
                         const effects = fx.slice()
@@ -259,9 +320,7 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
                       Move up
                     </button>
                   )}
-                  <button onClick={() => patch({ effects: fx.filter((_, j) => i !== j) })}>
-                    Remove
-                  </button>
+                  <button onClick={() => patch({ effects: dropFx(fx, i) })}>Remove</button>
                   {[
                     'Tint',
                     'Midtones',

@@ -65,6 +65,7 @@ try {
   await click('Add signature')
   await w.waitForFunction(async () => (await window.studio.call({ type: 'state' })).p.clips.length === 3)
   await w.getByText('Revision 6', { exact: true }).waitFor()
+  await w.locator('.inspector').getByRole('tab', { name: 'Layer', exact: true }).click()
   await click('Append end card')
   await w.waitForFunction(async () => (await window.studio.call({ type: 'state' })).p.clips.length === 4)
   const project = (await state()).p

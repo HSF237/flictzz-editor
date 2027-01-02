@@ -20,7 +20,16 @@ function compositor() {
       waits.set(id, { ok, fail })
       worker.postMessage(
         { pic, id, read },
-        pic.layers.map((l) => l.bitmap ?? l.bytes.buffer),
+        // One encoded image can appear twice in a picture. Send only bitmaps and unique buffers.
+        [
+          ...new Set(
+            pic.layers.flatMap((l) => [
+              l.bitmap ?? l.bytes.buffer,
+              ...(l.atlas ? [l.atlas] : []),
+              ...(l.next?.bitmap ? [l.next.bitmap] : []),
+            ]),
+          ),
+        ] as Transferable[],
       )
     })
 }
@@ -65,7 +74,11 @@ export class Player {
       if (!direct) {
         const pic = await window.studio.view(s.revision, f, this.current)
         if (!valid()) {
-          for (const l of pic.layers) l.bitmap?.close()
+          for (const l of pic.layers) {
+            l.bitmap?.close()
+            l.atlas?.close()
+            l.next?.bitmap?.close()
+          }
           return
         }
         if (this.playing && this.draft)
