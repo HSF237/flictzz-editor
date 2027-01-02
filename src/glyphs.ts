@@ -11,7 +11,7 @@ export async function glyphs(t: Title, width: number, height: number, f: number)
       const family = 'Flictzz' + loaded.size,
         buf = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
       const font = await new FontFace(family, buf).load()
-      ;(self as any).fonts.add(font)
+      ;(typeof document === 'undefined' ? (self as any).fonts : document.fonts).add(font)
       loaded.set(data, family)
     }
     face = loaded.get(data)!

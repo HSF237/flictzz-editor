@@ -20,7 +20,7 @@ function compositor() {
       waits.set(id, { ok, fail })
       worker.postMessage(
         { pic, id, read },
-        pic.layers.map((l) => l.bytes.buffer),
+        pic.layers.map((l) => l.bitmap ?? l.bytes.buffer),
       )
     })
 }
@@ -34,11 +34,15 @@ export class Player {
   playing = false
   busy = false
   pending = false
+  draft = false
   mode: Mode = 'half'
   current: Mode = 'half'
   audio?: AudioContext
   nodes = new Set<AudioBufferSourceNode>()
   state!: State
+  private lastUI = 0
+  private meter: number[] = []
+  private slow = 0
   constructor(
     public canvas: HTMLCanvasElement,
     public update: (f: number, playing: boolean, mode: Mode) => void,
@@ -55,19 +59,46 @@ export class Player {
       f = this.frame,
       s = this.state
     try {
-      const pic = await window.studio.view(s.revision, f, this.current)
-      const bmp = await preview<ImageBitmap>(pic)
-      if (token !== this.generation) {
-        bmp.close()
-        return
+      const valid = () => token === this.generation
+      const direct = await window.studio.direct?.(s.revision, f, this.current, this.canvas, valid)
+      if (!direct) {
+        const pic = await window.studio.view(s.revision, f, this.current)
+        if (!valid()) {
+          for (const l of pic.layers) l.bitmap?.close()
+          return
+        }
+        if (this.playing && this.draft)
+          for (const layer of pic.layers)
+            layer.clip = {
+              ...layer.clip,
+              effects: [],
+              balance: undefined,
+              lut: undefined,
+              transition: undefined,
+            }
+        const bmp = await preview<ImageBitmap>(pic)
+        if (!valid()) {
+          bmp.close()
+          return
+        }
+        if (this.canvas.width !== bmp.width) this.canvas.width = bmp.width
+        if (this.canvas.height !== bmp.height) this.canvas.height = bmp.height
+        if (window.studio.direct) {
+          this.canvas.getContext('2d', { alpha: false })!.drawImage(bmp, 0, 0)
+          bmp.close()
+        } else this.canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(bmp)
       }
-      if (this.canvas.width !== bmp.width) this.canvas.width = bmp.width
-      if (this.canvas.height !== bmp.height) this.canvas.height = bmp.height
-      this.canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(bmp)
+      if (!valid()) return
+      const now = performance.now(),
+        cost = now - start
       this.canvas.dataset.frame = String(f)
-      this.canvas.dataset.renderMs = (performance.now() - start).toFixed(1)
-      if (this.playing && performance.now() - start > 40 && this.current === 'half')
-        this.current = 'quarter'
+      this.canvas.dataset.renderMs = cost.toFixed(1)
+      if (this.playing) {
+        this.meter.push(now)
+        while (this.meter.length > 1 && this.meter[0] < now - 1000) this.meter.shift()
+        this.slow = Math.max(0, this.slow + (cost > 32 ? 1 : -1))
+        if (this.slow >= 2 && this.current === 'half') this.current = 'quarter'
+      }
     } catch (e) {
       // A live edit invalidates an outstanding read. The corresponding state event requests a new frame.
       if (String(e).includes('Stale revision')) return
@@ -83,10 +114,15 @@ export class Player {
       }
     }
   }
+  get presentations() {
+    return this.meter.length
+  }
   stop() {
     window.studio.playback?.(false)
     this.generation++
     this.playing = false
+    this.meter = []
+    this.slow = 0
     for (const n of this.nodes) {
       n.stop()
       n.disconnect()
@@ -102,7 +138,8 @@ export class Player {
     if (this.state.p.clips.every((c) => this.state.ready.includes(c.media))) void this.paint()
     else {
       this.pending = false
-      this.canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(null)
+      if (window.studio.direct) this.canvas.width = this.canvas.width
+      else this.canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(null)
       delete this.canvas.dataset.frame
     }
   }
@@ -121,8 +158,8 @@ export class Player {
       start = this.frame,
       hz = fps(p.rate)
     this.playing = true
-    window.studio.playback?.(true)
-    this.current = this.mode === 'full' ? 'half' : this.mode
+    window.studio.playback?.(true, this.draft)
+    this.current = this.draft ? 'quarter' : this.mode === 'full' ? 'half' : this.mode
     this.update(this.frame, true, this.current)
     const audio = (this.audio ??= new AudioContext({ sampleRate: 48000 }))
     try {
@@ -153,8 +190,13 @@ export class Player {
         }
         if (next === start) origin = audio.currentTime + 0.06
         const at = origin + (samples(p.rate, next) - samples(p.rate, start)) / 48000
-        if (at < audio.currentTime) throw Error('Audio underrun. Pause other jobs and play again.')
-        node.start(at)
+        // Keep the project clock running after a delayed callback. Discard only late samples.
+        const skip = Math.max(0, audio.currentTime - at)
+        if (skip < buffer.duration) node.start(at + skip, skip)
+        else {
+          node.disconnect()
+          this.nodes.delete(node)
+        }
         next += count
         filling = false
       }
@@ -178,7 +220,12 @@ export class Player {
         if (next - f < hz) void schedule().catch(fail)
         if (this.frame !== f) {
           this.frame = f
-          this.update(f, true, this.current)
+          window.dispatchEvent(new CustomEvent('flictzz-playhead', { detail: f }))
+          const now = performance.now()
+          if (now - this.lastUI >= 90) {
+            this.lastUI = now
+            this.update(f, true, this.current)
+          }
           void this.paint()
         }
         requestAnimationFrame(tick)

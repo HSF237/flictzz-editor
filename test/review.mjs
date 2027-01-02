@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 const b = await _electron.launch({
   args: [
     'test/chromium.cjs',
+    ...(process.env.EXTRA?.split(' ') || []),
     '--user-data-dir=' + process.cwd() + '/work/web-profile',
     '--no-sandbox',
     '--use-gl=angle',
@@ -157,6 +158,33 @@ try {
     assert.ok(pixel[channel] > 200)
   }
   await w.screenshot({ path: 'work/Videos.png' })
+  await w.getByLabel('Preview quality').selectOption('draft')
+  await w.getByRole('button', { name: 'Start', exact: true }).click()
+  await w.getByText('Effects & colour', { exact: true }).click()
+  await w.getByLabel('Effect', { exact: true }).selectOption('Hue')
+  await w.getByRole('button', { name: 'Add effect', exact: true }).click()
+  console.log('Test width',initial.p.width)
+  const verifyColour = async (moving) =>
+    w.waitForFunction(
+      (moving) => {
+        const c = document.querySelector('.screen canvas')
+        if (c.width !== (moving ? 270 : 540)) return false
+        const g = document.createElement('canvas').getContext('2d')
+        g.drawImage(c, 0, 0, 40, 40)
+        const [r, green] = g.getImageData(20, 20, 1, 1).data
+        return moving ? r > 235 && green < 15 : green > 70
+      },
+      moving,
+      { timeout: 14000 },
+    )
+  await verifyColour(false)
+  await w.getByRole('button', { name: 'Play', exact: true }).click()
+  await verifyColour(true)
+  await w.keyboard.press('Space')
+  await verifyColour(false)
+  console.log('Draft skipped hue while playing and restored it on pause')
+  await w.getByRole('button', { name: 'Undo', exact: true }).click()
+
   assert.equal(await w.locator('[role=alert]').count(), 0)
   await w.getByRole('button', { name: 'Undo', exact: true }).click()
   await w.waitForFunction(() => !document.querySelectorAll('.asset').length)

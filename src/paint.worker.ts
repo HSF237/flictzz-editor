@@ -138,7 +138,7 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
   gl.clearColor(0, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.uniform2f(u.viewport, width, height)
-  for (const { clip: raw, w, h, bytes, encoded, echo, mask } of layers) {
+  for (const { clip: raw, w, h, bytes, bitmap, encoded, echo, mask } of layers) {
     const clip = { ...sampleClip(raw, frame) },
       prev = sampleClip(raw, Math.max(raw.start, frame - 1)),
       b = value(raw, 'blur', frame)
@@ -209,6 +209,8 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
     if (clip.title) {
       const glyph = await glyphs(clip.title, w, h, frame - clip.start + (clip.base ?? 0))
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glyph)
+    } else if (bitmap) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
     } else if (encoded) {
       const bmp = await createImageBitmap(
         new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/png' }),
@@ -247,6 +249,8 @@ self.onmessage = ({ data: { id, pic, read } }) => {
       )
     } catch (e) {
       self.postMessage({ id, error: String(e) })
+    } finally {
+      for (const layer of pic.layers) layer.bitmap?.close()
     }
   })
 }

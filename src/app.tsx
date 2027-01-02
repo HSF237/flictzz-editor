@@ -112,7 +112,9 @@ function App({ initial }: { initial: State }) {
     [ids, select] = useState<string[]>(review ? [initial.p.clips[0].id] : []),
     [f, setF] = useState(0),
     [playing, setPlaying] = useState(false)
-  const [mode, setMode] = useState<Mode>('half'),
+  const [mode, setMode] = useState<Mode | 'draft'>(() =>
+      localStorage.getItem('flictzz-preview') === 'draft' ? 'draft' : 'half',
+    ),
     [quality, setQuality] = useState<Mode>('half')
   const [zoom, setZoom] = useState(84),
     [snap, setSnap] = useState(true),
@@ -123,7 +125,8 @@ function App({ initial }: { initial: State }) {
     [error, setError] = useState('')
   const [layout, resize] = useState<number[]>(JSON.parse(localStorage.layout || '[282,282,294]'))
   const [webgpu, setGpu] = useState('Checking'),
-    [busy, setBusy] = useState(false)
+    [busy, setBusy] = useState(false),
+    [progress, setProgress] = useState('')
   const player = useRef<Player | null>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const { p, revision } = s,
@@ -144,6 +147,9 @@ function App({ initial }: { initial: State }) {
     )
   useEffect(() => {
     api.listen(setState)
+    api.progress?.((done, total) =>
+      setProgress(total ? 'Reading ' + done + ' / ' + total + ' files…' : ''),
+    )
     player.current = new Player(
       canvas.current!,
       (frame, play, q) => {
@@ -175,7 +181,9 @@ function App({ initial }: { initial: State }) {
   useEffect(() => {
     const x = player.current!
     x.state = s
-    x.mode = mode
+    x.draft = mode === 'draft'
+    x.mode = x.draft ? 'half' : (mode as Mode)
+    localStorage.setItem('flictzz-preview', mode)
     x.seek(x.frame)
     select((old) => old.filter((id) => p.clips.some((c) => c.id === id)))
   }, [revision, s.ready.join(','), mode, s.reference?.mode, s.reference?.job])
@@ -443,7 +451,7 @@ function App({ initial }: { initial: State }) {
         <Btn
           label={review ? 'Save frame' : 'Export'}
           styleName="primary"
-          disabled={!duration(p) || blocked}
+          disabled={!duration(p) || blocked || (review && playing)}
           on={() => call({ type: 'export' })}
         >
           <ArrowUpRight />
@@ -538,7 +546,7 @@ function App({ initial }: { initial: State }) {
           <div className="hint">
             {review
               ? busy
-                ? 'Reading local files…'
+                ? progress || 'Reading local files…'
                 : 'Drop videos, audio or images here'
               : p.media.length
                 ? 'Double-click to append to a track'
@@ -550,6 +558,11 @@ function App({ initial }: { initial: State }) {
           <div className="bar">
             <Monitor />
             <strong>Viewer</strong>
+            {playing && (
+              <span title="Canvas frames presented in the last second" className="fps">
+                {player.current?.presentations} fps
+              </span>
+            )}
             <div className="grow" />
             <span>
               {p.width} × {p.height}
@@ -558,11 +571,12 @@ function App({ initial }: { initial: State }) {
             <select
               aria-label="Preview quality"
               value={mode}
-              onChange={(e) => setMode(e.target.value as Mode)}
+              onChange={(e) => setMode(e.target.value as Mode | 'draft')}
             >
               <option value="full">Full still</option>
               <option value="half">½ Proxy</option>
               <option value="quarter">¼ Proxy</option>
+              <option value="draft">Draft · skip FX</option>
             </select>
             <Btn
               label="Full screen"
@@ -615,7 +629,7 @@ function App({ initial }: { initial: State }) {
             </Btn>
             <Btn
               label={playing ? 'Pause' : 'Play'}
-              disabled={!duration(p) || blocked}
+              disabled={!total || blocked}
               styleName="play"
               on={play}
             >
@@ -908,7 +922,13 @@ function App({ initial }: { initial: State }) {
         <button onClick={() => setModal(review ? 'Browser preview' : 'System')}>
           <span className="dot" />
           {rateText(p.rate)} fps ·{' '}
-          {quality === 'full' ? 'Full resolution' : quality === 'half' ? '½ Proxy' : '¼ Proxy'}
+          {mode === 'draft' && playing
+            ? 'Draft · FX bypassed'
+            : quality === 'full'
+              ? 'Full resolution'
+              : quality === 'half'
+                ? '½ Proxy'
+                : '¼ Proxy'}
         </button>
         <span>
           {review

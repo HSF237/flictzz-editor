@@ -2,6 +2,7 @@ import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
 export type Layer = {
+  bitmap?: ImageBitmap
   mask?: Uint8Array
   echo?: Uint8Array
   clip: Clip
@@ -92,7 +93,15 @@ export type Request =
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
-  playback?: (playing: boolean) => void
+  direct?: (
+    rev: number,
+    f: number,
+    mode: 'half' | 'quarter' | 'full',
+    canvas: HTMLCanvasElement,
+    valid: () => boolean,
+  ) => Promise<boolean>
+  progress?: (fn: (done: number, total: number) => void) => void
+  playback?: (playing: boolean, draft?: boolean) => void
   drop?: (files: File[]) => Promise<State>
   agent?: { name: string; edit: boolean; stop: () => void }
   pair?: (settings: unknown, failed: (s: string) => void) => Promise<void>

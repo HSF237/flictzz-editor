@@ -82,3 +82,20 @@ Multi-file selection and drop support, local browser decoders, shared waveform/b
 ## Milestone 7 · In progress
 
 Performance baseline in Chromium with software WebGL, three consecutive two-second 1080p30 MP4s and a 60 fps timeline. Import took 1.87 s, with 1.6 canvas presentations per second and a 1398 ms worst gap. This is a development host measurement.
+
+### Playback update
+
+- Web now uses direct 2D decoding for ordinary cuts, motion and titles, transferable bitmaps for other stacks, decoder reuse across copies of a shot, limited preloading and gentler clock correction. Imports have an ordered two-file pool, serial large-file handling and a worker for waveform analysis over three seconds. The normal PCM path avoids per-sample DSP. A late audio callback no longer stops playback. Draft bypasses expensive looks during playback only.
+- Both apps move the playhead independently of the timeline artwork. The rate meter counts canvas updates over the last second, including repeated source frames. A Chromium test checked the colour change with Draft on and off during playback and on pause. Batch import with audio, both sides of a cut, undo, titles, PNG output and local agent pairing passed.
+- Measurements below used the same Linux Electron test harness, software WebGL, GPU rasterization and display compositing disabled for **both** builds. The default virtual GPU sometimes scheduled only two animation callbacks per second at idle, so its 1.6 fps baseline above is separate. The test uses a 1280×720 60 fps project. The stacked case repeats the current shot twice as small overlays with an animated title, exposure and saturation. Adaptive preview dropped to quarter size.
+
+| Test | Previous build | Playback update |
+| --- | ---: | ---: |
+| Three sequential 1080p30 clips | 3.9 fps | 29.9 fps |
+| Median time to draw a frame | 201 ms | 17 ms |
+| Longest gap in sequence | 530 ms | 125 ms |
+| Stacked test | 1.1 fps | 10.7 fps |
+| Stacked test in Draft | — | 25.5 fps |
+| Three-file import | 506 ms | 834 ms |
+
+These are single runs, sensitive to load. File loading itself was slower in this run. CPU-heavy effects, unusual codecs, long GOPs, speed ramps, high-res clips and several independent sources can still stutter. Moving saturation is approximate. Pause for the full shader. No claim of 30 fps sustained at half resolution or measurements on the Windows GT 710. The browser keeps imported sources for undo until reload.

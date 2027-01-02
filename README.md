@@ -47,3 +47,9 @@ The drawing pad shows the source thumbnail. Use Box or Ellipse with opposite cor
 ### Study a reference on desktop
 
 Expand Reference study and load a finished edit. Select a shot to jump, copy timing slots or search already imported clips. Select a target clip, measure the move of the reference shot and apply the motion. Compare using Split, Side by side or Difference. The reference uses the project frame rate and is excluded from exports. Reopen the reference each session. Review suggested cuts, text bands and motion by eye.
+
+### Faster playback
+
+The viewer shows canvas updates in the trailing second. For complex edits select **Draft · skip FX** in the quality menu. During playback it uses quarter size and bypasses the effect stack, grade and transition. Pausing restores the half-size view with effects. Select **Full still** to inspect the best available frame. The desktop exporter always uses the project resolution. Draft keeps titles, masks and timing changes.
+
+In the browser the first import replaces the untouched sample. A counter shows import progress. Codecs and the memory available to decode audio still matter. Keep the originals and finish important work in the desktop app. A page refresh clears web edits.

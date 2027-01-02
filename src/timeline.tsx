@@ -37,6 +37,16 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
     anchor?: Clip
   } | null>(null)
   const startX = (n: number) => left + n * step - scroll
+  const line = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const move = (e: Event) => {
+      if (line.current)
+        line.current.style.transform =
+          'translate3d(' + Math.round(startX((e as CustomEvent<number>).detail)) + 'px,0,0)'
+    }
+    window.addEventListener('flictzz-playhead', move)
+    return () => window.removeEventListener('flictzz-playhead', move)
+  }, [scroll, step])
   const tracks = [...p.tracks].sort(
     (a, b) =>
       Number(a.name.startsWith('Audio')) - Number(b.name.startsWith('Audio')) ||
@@ -206,22 +216,13 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         rect(x - 3, 18, 7, 7, '#ff745b')
         text(m.label, x + 7, 25, '#ffc2b8')
       }
-      const px = Math.round(startX(f))
-      rect(px, 10, 1, h, '#ff674d')
-      g.beginPath()
-      g.moveTo(px - 6, 1)
-      g.lineTo(px + 7, 1)
-      g.lineTo(px + 7, 12)
-      g.lineTo(px, 19)
-      g.lineTo(px - 6, 12)
-      g.fill()
       g.restore()
     }
     draw()
     const ro = new ResizeObserver(draw)
     ro.observe(canvas)
     return () => ro.disconnect()
-  }, [s, f, selected, scroll, y, zoom, ghost])
+  }, [s, selected, scroll, y, zoom, ghost])
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const { offsetX: x, offsetY: v } = e.nativeEvent,
       index = rowAt(v),
@@ -312,53 +313,63 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
     )
   }
   return (
-    <canvas
-      ref={ref}
-      aria-label="Timeline"
-      className="timeline"
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerCancel={() => {
-        drag.current = null
-        setGhost([])
-      }}
-      onPointerUp={() => {
-        if (ghost.length)
-          edit(
-            ...ghost.map(({ id, start, offset, length, track }): Command => ({
-              op: 'update',
-              id,
-              value: { start, offset, length, track },
-            })),
-          )
-        drag.current = null
-        setGhost([])
-      }}
-      onWheel={(e) => {
-        if (e.shiftKey || e.deltaX || tracks.length * row <= e.currentTarget.clientHeight - top)
-          setScroll(
-            Math.min(
-              Math.max(duration(p) * step, wheelLimit()),
-              Math.max(0, scroll + (e.deltaX || e.deltaY)),
-            ),
-          )
-        else
-          setY(
-            Math.max(
-              0,
-              Math.min(y + e.deltaY, tracks.length * row + top - e.currentTarget.clientHeight),
-            ),
-          )
-        function wheelLimit() {
-          return zoom * 20
-        }
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        const t = tracks[rowAt(e.nativeEvent.offsetY)],
-          id = e.dataTransfer.getData('application/x-flz')
-        if (t && id) drop(id, t.id, timeAt(e.nativeEvent.offsetX))
-      }}
-    />
+    <div className="timeline-area">
+      <div
+        ref={line}
+        className="cursorline"
+        style={{
+          transform: 'translate3d(' + Math.round(startX(f)) + 'px,0,0)',
+          visibility: startX(f) < left ? 'hidden' : 'visible',
+        }}
+      />
+      <canvas
+        ref={ref}
+        aria-label="Timeline"
+        className="timeline"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerCancel={() => {
+          drag.current = null
+          setGhost([])
+        }}
+        onPointerUp={() => {
+          if (ghost.length)
+            edit(
+              ...ghost.map(({ id, start, offset, length, track }): Command => ({
+                op: 'update',
+                id,
+                value: { start, offset, length, track },
+              })),
+            )
+          drag.current = null
+          setGhost([])
+        }}
+        onWheel={(e) => {
+          if (e.shiftKey || e.deltaX || tracks.length * row <= e.currentTarget.clientHeight - top)
+            setScroll(
+              Math.min(
+                Math.max(duration(p) * step, wheelLimit()),
+                Math.max(0, scroll + (e.deltaX || e.deltaY)),
+              ),
+            )
+          else
+            setY(
+              Math.max(
+                0,
+                Math.min(y + e.deltaY, tracks.length * row + top - e.currentTarget.clientHeight),
+              ),
+            )
+          function wheelLimit() {
+            return zoom * 20
+          }
+        }}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          const t = tracks[rowAt(e.nativeEvent.offsetY)],
+            id = e.dataTransfer.getData('application/x-flz')
+          if (t && id) drop(id, t.id, timeAt(e.nativeEvent.offsetX))
+        }}
+      />
+    </div>
   )
 }

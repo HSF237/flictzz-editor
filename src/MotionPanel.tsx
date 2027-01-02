@@ -41,6 +41,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
   const base = c.base ?? 0,
     n = Math.max(1, c.length - 1)
   const time = clamp(local(c, snap && s.p.grid ? snapFrame(f, s.p.grid) : f), base, base + n)
+  const [opened, show] = useState(false)
   const keys = drag ?? c.keys?.[ch] ?? []
   const [num, setNum] = useState('1')
   const [curves, setCurves] = useState<Record<string, NonNullable<Key['curve']>>>(
@@ -77,7 +78,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
   }, [ch, time, c])
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
-    if (!ctx) return
+    if (!ctx || !ref.current?.closest('details')?.open) return
     ctx.clearRect(0, 0, 400, 200)
     ctx.strokeStyle = '#30353b'
     ctx.lineWidth = 1
@@ -108,7 +109,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
       ctx.fillStyle = k.frame === time ? '#fff' : '#ff765b'
       ctx.fill()
     }
-  }, [keys, time, ch, c, f])
+  }, [keys, time, ch, c, f, opened])
   const source = (from: number, to: number, length = c.length) =>
     patch({
       length,
@@ -127,7 +128,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
   const sound = c.sound ?? {}
   return (
     <>
-      <details className="tools">
+      <details className="tools" onToggle={(e) => show(e.currentTarget.open)}>
         <summary>Motion &amp; graph</summary>
         <label className="stack">
           Motion preset

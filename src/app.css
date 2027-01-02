@@ -849,3 +849,33 @@ footer svg.lucide {
 .shotlist button[aria-pressed='true'] {
   color: #ff7755;
 }
+
+.timeline-area {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.timeline-area .timeline {
+  height: 100%;
+}
+.cursorline {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  height: 100%;
+  width: 1px;
+  background: #ff674d;
+  pointer-events: none;
+  will-change: transform;
+}
+.cursorline:before {
+  content: '';
+  display: block;
+  width: 13px;
+  height: 18px;
+  background: #ff674d;
+  transform: translateX(-6px);
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+}

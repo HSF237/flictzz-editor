@@ -1,4 +1,5 @@
-import { dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
+import { quickView, visible } from './quickView'
+import { discard, dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
 import { z } from 'zod'
 import { end, command, type Command } from './model'
 import { Editor, fresh, layers, place, samples, type Media, type Clip } from './model'
@@ -248,6 +249,7 @@ const save = (url: string, name: string) => {
   a.href = url
   a.click()
 }
+let progress = (done: number, total: number) => {}
 async function imported(dropped?: File[]) {
   const input = document.createElement('input')
   input.type = 'file'
@@ -261,32 +263,61 @@ async function imported(dropped?: File[]) {
       input.click()
     }))
   if (!files.length) return
-  const items: Media[] = [],
+  const ordered: Media[] = new Array(files.length),
     bad: string[] = [],
-    rev = editor.revision
-  const old = editor.project
-  for (const file of files) {
-    try {
-      if (!file.type.startsWith('image/')) {
-        items.push(await ingest(file, old.rate, thumbs))
-        continue
+    rev = editor.revision,
+    old = editor.project
+  let index = 0,
+    done = 0
+  progress(0, files.length)
+  async function consume() {
+    while (index < files.length) {
+      const slot = index++,
+        file = files[slot]
+      try {
+        if (!file.type.startsWith('image/')) ordered[slot] = await ingest(file, old.rate, thumbs)
+        else {
+          const bmp = await createImageBitmap(file)
+          try {
+            const canvas = document.createElement('canvas'),
+              s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
+            canvas.width = Math.max(1, bmp.width * s)
+            canvas.height = Math.max(1, bmp.height * s)
+            canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+            ordered[slot] = register(canvas, file.name)
+          } finally {
+            bmp.close()
+          }
+        }
+      } catch {
+        bad.push(file.name)
       }
-
-      const bmp = await createImageBitmap(file),
-        canvas = document.createElement('canvas'),
-        s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
-      canvas.width = bmp.width * s
-      canvas.height = bmp.height * s
-      canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-      bmp.close()
-      items.push(register(canvas, file.name))
-    } catch {
-      bad.push(file.name)
+      progress(++done, files.length)
     }
   }
+  try {
+    await Promise.all(
+      Array.from(
+        { length: files.some((x) => x.size > 32 * 1024 ** 2) ? 1 : Math.min(files.length, 2) },
+        consume,
+      ),
+    )
+  } finally {
+    progress(0, 0)
+  }
+  const items = ordered.filter(Boolean)
   if (!items.length)
     throw Error('No readable media. Use MP4, WebM, WAV, PNG or JPEG supported by this browser.')
-  editor.guard(rev)
+  try {
+    editor.guard(rev)
+  } catch (error) {
+    for (const m of items) {
+      discard(m.id)
+      images.delete(m.id)
+      delete thumbs[m.id]
+    }
+    throw error
+  }
   const empty = old === p || (old.media.every((m) => m.id.startsWith('demo')) && rev === 0)
   const base = empty
     ? { ...fresh('New edit'), width: old.width, height: old.height, rate: old.rate }
@@ -315,7 +346,7 @@ async function imported(dropped?: File[]) {
       'Imported ' + items.length + ' files. This browser could not load ' + bad.slice(0, 4).join(', '),
     )
 }
-function read(c: Clip) {
+async function read(c: Clip) {
   if (c.title)
     return {
       clip: c,
@@ -330,11 +361,34 @@ function read(c: Clip) {
     w: img.width,
     h: img.height,
     encoded: false,
-    bytes: new Uint8Array(img.getContext('2d')!.getImageData(0, 0, img.width, img.height).data.buffer),
+    bitmap: await createImageBitmap(img, { premultiplyAlpha: 'none' }),
+    bytes: new Uint8Array(),
   }
 }
+let playing = false,
+  draft = false
 const bridge: Bridge = {
-  playback,
+  playback(on, simple) {
+    draft = on && !!simple
+    playing = on
+    playback(on)
+  },
+  progress(fn) {
+    progress = fn
+  },
+  direct(rev, f, mode, canvas, valid) {
+    editor.guard(rev)
+    return quickView(
+      editor.project,
+      f,
+      mode === 'full' ? 1 : mode === 'half' ? 2 : 4,
+      images,
+      canvas,
+      valid,
+      playing,
+      draft,
+    )
+  },
   drop: async (files) => {
     await imported(files)
     return state()
@@ -375,10 +429,8 @@ const bridge: Bridge = {
     editor.guard(rev)
     const p = editor.project,
       ratio = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
-    const clips = layers(p, f).filter(
-      (c) => c.title || p.media.find((m) => m.id === c.media)?.kind !== 'audio',
-    )
-    leave(clips)
+    const clips = visible(p, f)
+    leave(clips, p, f)
     return {
       width: Math.ceil(p.width / ratio),
       height: Math.ceil(p.height / ratio),
