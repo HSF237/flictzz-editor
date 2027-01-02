@@ -112,7 +112,7 @@ export class Player {
       return
     }
     const { revision, p, ready } = this.state,
-      total = duration(p)
+      total = Math.max(duration(p), this.state.reference?.frames ?? 0)
     if (!total) return
     if (p.clips.some((c) => !ready.includes(c.media)))
       return this.error('Wait for proxies or relink missing files.')

@@ -73,6 +73,12 @@ The image-only Vite build exercised the shared UI, canvas, playback, split, undo
 
 Multi-file selection and drop support, local browser decoders, shared waveform/beat analysis and audio processing, and automatic batch placement. Local Chromium imported MP4 with AAC, VP9 WebM, PNG and WAV together. The test checked non-silent PCM, playback, red frame 59 and blue frame 60, and undo of the entire batch. Browser codec availability varies. The 256 MiB per-file audio extraction limit and 384 MiB total PCM budget can result in silent video. Web edits are in-memory and the browser saves single frames. Desktop handles video export.
 
-## Milestone 6 · In progress
+## Milestone 6 · Reference study
 
-Reference analysis and comparison are next.
+- Desktop reference analysis runs in the background. Copy cut timing as empty slots, use the audio grid, search the bin, apply estimated camera keys and compare frames. The reference lives outside the export snapshot. Five new MCP tools bring the desktop list to 65. The SDK test completed its 300-frame edit again.
+- Generated 48-frame test with cuts at 18 and 30 detected both exactly. A blue shot matched at frame zero with 1.0 similarity. The test measured 18 camera samples and applied and undid them. A screenshot caught a WebGL copy format issue. After fixing it, pixel tests passed for side-by-side, split and difference. The decoded export stayed blue on all 48 frames with comparison enabled.
+- Scene matching uses reduced RGB images. Fades, text regions and camera motion are estimates. Textureless scenes, motion of people and large changes can give false matches or drift. Numeric motion accuracy on real footage remains unverified. Reference sessions are temporary.
+
+## Milestone 7 · In progress
+
+Performance baseline in Chromium with software WebGL, three consecutive two-second 1080p30 MP4s and a 60 fps timeline. Import took 1.87 s, with 1.6 canvas presentations per second and a 1398 ms worst gap. This is a development host measurement.

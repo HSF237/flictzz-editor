@@ -193,6 +193,13 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         rect(x, top - 6, 1, h, p.grid?.hits.includes(t) ? '#ff7a545f' : '#efe7d629')
         if (t === p.grid?.drop) text('DROP', x + 3, 27, '#ff745b')
       }
+      for (const [i, slot] of (p.slots ?? []).entries()) {
+        const x = startX(slot.start)
+        if (x > w || x + slot.length * step < left) continue
+        rect(x, top - 5, slot.length * step - 1, 5, '#9eabbc')
+        rect(x, top, 1, h, '#a7b6c488')
+        if (slot.length * step > 55) text('S' + (i + 1), x + 4, 26)
+      }
       for (const m of p.markers) {
         const x = startX(m.frame)
         rect(x, 21, 1, h, '#9d5144')
@@ -278,6 +285,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         0,
         f,
         ...snapPoints(p.grid),
+        ...(p.slots ?? []).flatMap((x) => [x.start, x.start + x.length]),
         ...p.markers.map((m) => m.frame),
         ...p.clips.filter((c) => !d.clips.includes(c)).flatMap((c) => [c.start, end(c)]),
       ]

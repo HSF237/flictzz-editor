@@ -1,3 +1,4 @@
+import { slot } from './reference'
 import { cutoutProps } from './cutout'
 import { lookProps, saved } from './look'
 import { motionProps, grid } from './motion'
@@ -47,6 +48,7 @@ export const marker = z.strictObject({ id, frame, label: name })
 const schema = settings.extend({
   version: z.literal(1),
   grid: grid.optional(),
+  slots: z.array(slot).optional(),
   presets: z.array(saved).optional(),
   tracks: z.array(track).min(1),
   media: z.array(media),
@@ -59,6 +61,7 @@ export type Media = z.infer<typeof media>
 export type Rate = Project['rate']
 export const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('preset'), value: saved }),
+  z.strictObject({ op: z.literal('slots'), value: z.array(slot) }),
   z.strictObject({ op: z.literal('beats'), value: grid.nullable() }),
   z.strictObject({ op: z.literal('settings'), value: settings.partial() }),
   z.strictObject({ op: z.literal('import'), value: media }),
@@ -161,6 +164,9 @@ function apply(p: Project, a: Command) {
   switch (a.op) {
     case 'preset':
       p.presets = [...(p.presets ?? []).filter((x) => x.name !== a.value.name), a.value]
+      return
+    case 'slots':
+      p.slots = a.value
       return
     case 'beats':
       p.grid = a.value ?? undefined

@@ -10,7 +10,14 @@ export type Layer = {
   encoded: boolean
   bytes: Uint8Array
 }
-export type Picture = { frame?: number; ratio: number; width: number; height: number; layers: Layer[] }
+export type Picture = {
+  comparison?: { bytes: Uint8Array; mode: import('./reference').Mode }
+  frame?: number
+  ratio: number
+  width: number
+  height: number
+  layers: Layer[]
+}
 export type Job = {
   id: string
   name: string
@@ -21,7 +28,9 @@ export type Job = {
 }
 export type Analysis = {
   kind: 'analysis'
-  action: 'shots' | 'match' | 'transcribe' | 'flow' | 'matte' | 'track'
+  action: 'shots' | 'match' | 'transcribe' | 'flow' | 'matte' | 'track' | 'study' | 'camera' | 'search'
+  candidates?: Asset[]
+  stop?: number
   points?: import('./cutout').XY[]
   asset: Asset
   threshold?: number
@@ -36,6 +45,7 @@ export type Task =
   | { kind: 'export'; snap: Snapshot; dest: string; overwrite: boolean }
 export type Caps = { cpu: string; ram: number; cuda: boolean; encoder: string }
 export type State = {
+  reference?: import('./reference').Study
   p: Project
   revision: number
   sessionUndo: boolean
@@ -64,6 +74,9 @@ export type State = {
   }
 }
 export type Request =
+  | { type: 'reference' | 'closeReference' }
+  | { type: 'compare'; mode: import('./reference').Mode }
+  | { type: 'measure'; kind: 'search' | 'camera'; frame: number }
   | { type: 'approve' | 'testAI' | 'model' | 'disconnect' }
   | { type: 'permit'; agent: 'Codex' | 'Claude' | 'Antigravity'; edit: boolean }
   | { type: 'revoke'; path: string }

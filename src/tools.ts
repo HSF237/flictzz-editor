@@ -1,3 +1,4 @@
+import { modes, type Desk } from './reference'
 import { selection, green, behind } from './cutout'
 import { cached } from './flow'
 import { readFile } from 'node:fs/promises'
@@ -47,6 +48,7 @@ export type Access = {
   model: string
 }
 type Context = {
+  desk: Desk
   access: Access
   root: string
   editor: () => Editor
@@ -293,6 +295,8 @@ export function createTools(c: Context): Catalog {
       const items: Asset[] = []
       for (const path of a.paths)
         items.push(await c.work<Asset>('inspect', await permitted(path), c.file(), e.project.rate))
+      if (c.desk.asset && items.some((x) => x.file === c.desk.asset?.file))
+        throw Error('The reference is study only. Select original footage.')
       e.edit(
         items.map((m) => ({ op: 'import', value: m.info })),
         a.revision,
@@ -504,6 +508,7 @@ export function createTools(c: Context): Catalog {
         const task = analysis.get(job.id)
         if (!task) throw Error('Run the analysis again in this app session.')
         await permitted(task.asset.file)
+        for (const x of task.candidates ?? []) await permitted(x.file)
         if (task.reference) await permitted(task.reference.file)
         return { job, ...page((await json(result)).rows, a) }
       }
@@ -798,6 +803,66 @@ export function createTools(c: Context): Catalog {
       e.edit([{ op: 'update', id: a.id, value: { pin: rows } }], a.revision, actor, sid, a.dry_run)
       if (!a.dry_run) await c.changed(false)
       return { changed: a.id, frames: rows.length }
+    },
+  )
+  const ref = async () => {
+    const a = c.desk.asset,
+      i = c.desk.info
+    if (!i || !a) throw Error('Use reference_load first.')
+    await permitted(a.file)
+    return { a, i }
+  }
+  register(
+    'reference_load',
+    'Load an approved study-only video. Poll job_status for cut analysis.',
+    { ...edit, path: file },
+    async (a) => {
+      const r = await c.desk.run({ kind: 'load', path: await permitted(a.path) }, a.dry_run)
+      if (r.job_id && r.task) analysis.set(r.job_id, r.task)
+      return { job_id: r.job_id, changed: 'Study reference' }
+    },
+  )
+  register(
+    'reference_cuts',
+    'Read exact shot starts, lengths, fade and text estimates and beats.',
+    paged,
+    async (a) => {
+      const { i } = await ref()
+      return {
+        ...page(i.shots, a),
+        frames: i.frames,
+        bpm: i.grid?.bpm,
+        beats: page(i.grid?.beats ?? [], a),
+      }
+    },
+  )
+  for (const kind of ['camera', 'search'] as const)
+    register(
+      kind === 'camera' ? 'reference_camera_path' : 'reference_match_shot',
+      'Queue motion measurement or source search for the shot at frame. Poll job_status.',
+      { ...edit, frame, id: id.optional() },
+      async (a) => {
+        await ref()
+        if (kind === 'search')
+          for (const m of c.editor().project.media)
+            if (!a.id || a.id === m.id) await permitted(source(c.file(), m.path))
+        const r = await c.desk.run({ kind, frame: a.frame, id: a.id }, a.dry_run)
+        if (r.job_id && r.task) analysis.set(r.job_id, r.task)
+        return { job_id: r.job_id, changed: kind }
+      },
+    )
+  register(
+    'reference_compare',
+    'Preview only. Compare the open edit with the study frame.',
+    { frame, mode: modes.default('Split') },
+    async (a) => {
+      const { i, a: item } = await ref()
+      if (!i.shots.length || a.frame >= i.frames) throw Error('Choose a scanned reference frame.')
+      await checkFiles(c.editor().project)
+      return {
+        frame: a.frame,
+        png: await c.work<string>('sheet', c.snapshot(), [a.frame], { asset: item, mode: a.mode }),
+      }
     },
   )
   return defs

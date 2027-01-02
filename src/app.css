@@ -836,3 +836,16 @@ footer svg.lucide {
 .typeStyles button:hover {
   background: #282d32;
 }
+.shotlist {
+  max-height: 160px;
+  overflow: auto;
+  display: grid;
+  gap: 3px;
+}
+.shotlist button {
+  text-align: left;
+  white-space: normal;
+}
+.shotlist button[aria-pressed='true'] {
+  color: #ff7755;
+}

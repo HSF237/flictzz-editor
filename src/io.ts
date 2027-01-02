@@ -1,3 +1,4 @@
+import { comparePicture, study } from './study'
 import { matte, track } from './vision'
 import { envelope } from './sound'
 import { optical } from './flow'
@@ -44,6 +45,8 @@ async function pump() {
   }
   try {
     if (task.kind === 'proxy') await proxies(root, task.asset, progress, abort.signal)
+    else if (task.kind === 'analysis' && ['study', 'camera', 'search'].includes(task.action))
+      await study(root, job.id, task, progress, abort.signal)
     else if (task.kind === 'analysis' && task.action === 'matte')
       await matte(root, task.asset, task.model!, progress, abort.signal)
     else if (task.kind === 'analysis' && task.action === 'track')
@@ -156,7 +159,9 @@ port.on('message', async ({ id, fn, args, bytes, error }) => {
         result = await envelope(root, args[0])
         break
       case 'sheet':
-        result = await sheet(root, args[0], args[1], render)
+        result = await sheet(root, args[0], args[1], async (pic) =>
+          render(await comparePicture(root, pic, args[2])),
+        )
         break
       case 'check':
         result = await checkOutput(args[0], args[1])
@@ -167,7 +172,7 @@ port.on('message', async ({ id, fn, args, bytes, error }) => {
       case 'picture': {
         const source = new Pictures()
         try {
-          result = await source.get(root, args[0], args[1], args[2])
+          result = await comparePicture(root, await source.get(root, args[0], args[1], args[2]), args[3])
         } finally {
           source.close()
         }

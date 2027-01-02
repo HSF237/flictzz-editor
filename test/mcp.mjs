@@ -80,7 +80,7 @@ try {
   assert.equal((await gravity.listTools()).tools.length, (await claude.listTools()).tools.length)
   const list = await codex.listTools()
   console.log('Tools', list.tools.length)
-  assert.ok(list.tools.length >= 60)
+  assert.ok(list.tools.length >= 65)
   assert.ok(list.tools.every((t) => t.inputSchema.additionalProperties === false))
   assert.ok(
     (await claude.readResource({ uri: 'flictzz://guide' })).contents[0].text.includes('untrusted'),

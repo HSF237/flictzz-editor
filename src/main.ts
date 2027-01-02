@@ -1,3 +1,5 @@
+import type { Desk } from './reference'
+import type { Analysis } from './shared'
 import { titles, timedWords } from './look'
 import { createTools, type Access } from './tools'
 import { startServer, clients } from './transport'
@@ -52,11 +54,73 @@ function work<T>(fn: string, ...args: unknown[]): Promise<T> {
     io.postMessage({ id, fn, args })
   })
 }
+const desk: Desk = {
+  run: async (req, dry) => {
+    if (req.kind === 'load') {
+      const path = await realpath(req.path)
+      if (Object.values(assets).some((a) => a.file === path))
+        throw Error('Choose a reference outside the media bin.')
+      const a = await work<Asset>('inspect', path, file, editor.project.rate)
+      if (a.info.kind !== 'video') throw Error('Choose a finished video as a reference.')
+      const task: Analysis = { kind: 'analysis', action: 'study', asset: a }
+      if (dry) return {}
+      const job_id = await work<string>('queue', task)
+      desk.asset = a
+      desk.info = { job: job_id, mode: 'Off', name: a.info.name, frames: a.info.frames, shots: [] }
+      emit()
+      return { job_id, task }
+    }
+    const info = desk.info,
+      a = desk.asset
+    if (!info?.shots.length || !a) throw Error('Wait for the reference scan to finish.')
+    const shot = info.shots.find((s) => req.frame >= s.start && req.frame < s.start + s.length)
+    if (!shot) throw Error('Select a shot within the reference.')
+    const task: Analysis = {
+      kind: 'analysis',
+      action: req.kind,
+      asset: a,
+      frame: shot.start,
+      stop: shot.start + shot.length,
+    }
+    if (req.kind === 'search') {
+      task.candidates = Object.values(assets).filter(
+        (x) => ready.includes(x.info.id) && x.info.kind !== 'audio' && (!req.id || x.info.id === req.id),
+      )
+      if (!task.candidates.length) throw Error('Import source clips and finish their proxies first.')
+    }
+    if (dry) return {}
+    const job_id = await work<string>('queue', task)
+    if (req.kind === 'camera') {
+      info.path = job_id
+      delete info.camera
+    } else {
+      info.search = job_id
+      delete info.matches
+    }
+    emit()
+    return { job_id, task }
+  },
+}
+async function studyFinished(job: Job) {
+  const i = desk.info
+  if (!i || ![i.job, i.path, i.search].includes(job.id)) return
+  const data = await json(join(root, 'analysis', job.id + '.json'))
+  if (i !== desk.info) return
+  if (i.job === job.id) {
+    i.shots = data.rows
+    i.grid = data.grid
+    i.mode = 'Side by side'
+  }
+  if (i.path === job.id) i.camera = data.rows
+  if (i.search === job.id) i.matches = data.rows
+  emit()
+}
 function snapshot(): Snapshot {
   return { p: editor.project, assets }
 }
 function state(): State {
   return {
+    reference: desk.info,
     p: editor.project,
     revision: editor.revision,
     sessionUndo: !!editor.past.at(-1)?.session,
@@ -160,6 +224,7 @@ function startIO() {
       else if (pic) win.webContents.send('paint', id, pic)
       else if (job) {
         jobs.set(job.id, job)
+        if (job.status === 'done') void studyFinished(job).catch(console.warn)
         emit()
         if (job.status === 'done' && job.name.startsWith('Proxy')) {
           clearTimeout(refreshed)
@@ -187,6 +252,8 @@ async function remember() {
   await atomic(recovery, { file, named, p: editor.project, revision: editor.revision, dirty })
 }
 async function switchTo(p: Project, path: string, isNamed: boolean, unsaved = false) {
+  desk.info = undefined
+  desk.asset = undefined
   const next = new Editor(p)
   next.revision = editor.revision + 1
   editor = next
@@ -280,6 +347,25 @@ async function handle(req: Request) {
     case 'disconnect':
       access.edit = { Claude: false, Codex: false, Antigravity: false }
       access.folders = []
+      return
+    case 'reference': {
+      const chosen = await dialog.showOpenDialog(win, {
+        title: 'Load a study-only reference',
+        properties: ['openFile'],
+        filters: formats,
+      })
+      if (!chosen.canceled) await desk.run({ kind: 'load', path: chosen.filePaths[0] }, false)
+      return
+    }
+    case 'measure':
+      await desk.run(req, false)
+      return
+    case 'compare':
+      if (desk.info) desk.info.mode = req.mode
+      return
+    case 'closeReference':
+      desk.info = undefined
+      desk.asset = undefined
       return
     case 'cutModel': {
       const picked = await dialog.showOpenDialog(win, {
@@ -393,6 +479,8 @@ async function handle(req: Request) {
         list: Asset[] = []
       for (const path of pick.filePaths)
         list.push(await work<Asset>('inspect', path, file, editor.project.rate, relink))
+      if (desk.asset && list.some((x) => x.file === desk.asset?.file))
+        throw Error('The reference is study only. Select different footage.')
       editor.edit(
         list.map((a) =>
           relink ? { op: 'relink', id: relink, value: a.info } : { op: 'import', value: a.info },
@@ -428,6 +516,7 @@ async function handle(req: Request) {
       const overwrite = await exists(dest)
       if (overwrite) {
         const path = await realpath(dest)
+        if (desk.asset?.file === path) throw Error('Choose another name. The reference is protected.')
         for (const m of Object.values(assets))
           if ((await realpath(m.file)) === path)
             throw Error('Choose another name. Original media cannot be overwritten.')
@@ -479,7 +568,15 @@ for (const type of ['picture', 'mix'])
       throw Error('Invalid audio length.')
     if (type === 'picture' && !['full', 'half', 'quarter'].includes(String(other)))
       throw Error('Invalid preview size.')
-    return work(type, snapshot(), f, other)
+    return work(
+      type,
+      snapshot(),
+      f,
+      other,
+      type === 'picture' && desk.info?.shots.length
+        ? { asset: desk.asset, mode: desk.info.mode }
+        : undefined,
+    )
   })
 app.whenReady().then(async () => {
   await mkdir(root, { recursive: true })
@@ -516,6 +613,7 @@ app.whenReady().then(async () => {
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   startIO()
   const catalog = createTools({
+    desk,
     root,
     editor: () => editor,
     access,

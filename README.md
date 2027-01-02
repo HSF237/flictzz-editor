@@ -43,3 +43,7 @@ In **Effects & colour**, build a stack from top to bottom. Set a key, move the p
 On desktop, download the 4.6 MB [U²-Net small ONNX weights](https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx) once. Choose U2NetP in **Cutout & tracking**, then Build matte and Apply matte. Only the verified file is accepted. Keep the cached files in place. Rebuild on a new machine. Select **Text behind subject** to put an editable title between the original and a muted foreground copy.
 
 The drawing pad shows the source thumbnail. Use Box or Ellipse with opposite corners, Pen for a polygon, or Keep and Erase for a frame-local correction. Set masks at two frames with matching shapes and point counts for interpolation. For a shot starting at source frame zero, select a high-contrast point or four corners clockwise from top left, start tracking, then select an aligned overlay and attach the completed track. Inspect for drift. For a planar fit use a background layer that fills the project. The surface pin overrides the overlay transform.
+
+### Study a reference on desktop
+
+Expand Reference study and load a finished edit. Select a shot to jump, copy timing slots or search already imported clips. Select a target clip, measure the move of the reference shot and apply the motion. Compare using Split, Side by side or Difference. The reference uses the project frame rate and is excluded from exports. Reopen the reference each session. Review suggested cuts, text bands and motion by eye.

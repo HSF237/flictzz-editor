@@ -121,11 +121,12 @@ function setup() {
     trail,
     program,
     blend: at('blend'),
+    compare: comparison(gl, shader),
     process: filters(gl, shader),
   }
 }
 let ctx: ReturnType<typeof setup>
-async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: boolean) {
+async function draw({ width, height, layers, ratio, frame = 0, comparison }: Picture, read: boolean) {
   if (!ctx) ctx = setup()
   const { gl, u } = ctx
   if (surface.width !== width || surface.height !== height) {
@@ -192,7 +193,7 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
     if (blend) {
       gl.activeTexture(gl.TEXTURE1)
       gl.bindTexture(gl.TEXTURE_2D, ctx.background)
-      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0)
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, width, height, 0)
     }
     if (echo) {
       gl.activeTexture(gl.TEXTURE3)
@@ -228,6 +229,7 @@ async function draw({ width, height, layers, ratio, frame = 0 }: Picture, read: 
     gl.uniform1f(u.opacity, clip.opacity)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
+  if (comparison) await ctx.compare(comparison)
   if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL failed. Reduce the project or media dimensions.')
   if (!read) return surface.transferToImageBitmap()
   const data = new Uint8Array(width * height * 4)
@@ -247,4 +249,62 @@ self.onmessage = ({ data: { id, pic, read } }) => {
       self.postMessage({ id, error: String(e) })
     }
   })
+}
+function comparison(gl: WebGL2RenderingContext, shader: (t: number, s: string) => WebGLShader) {
+  const prog = gl.createProgram()!
+  gl.attachShader(
+    prog,
+    shader(
+      gl.VERTEX_SHADER,
+      `#version 300 es
+ out vec2 uv;void main(){uv=vec2(gl_VertexID&1,(gl_VertexID>>1)&1);gl_Position=vec4(uv*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);}`,
+    ),
+  )
+  gl.attachShader(
+    prog,
+    shader(
+      gl.FRAGMENT_SHADER,
+      `#version 300 es
+ precision highp float;uniform int style;uniform sampler2D editFrame,studyFrame;in vec2 uv;out vec4 color;
+ void main(){
+ vec2 q=uv;if(style==1){q=vec2(fract(uv.x*2.),(uv.y-.5)*2.+.5);if(q.y<0.||q.y>1.){color=vec4(0.,0.,0.,1.);return;}}
+ vec4 a=texture(editFrame,vec2(q.x,1.-q.y)),b=texture(studyFrame,q);
+ color=style==3?vec4(abs(a.rgb-b.rgb),1.):uv.x<.5?a:b;
+ }`,
+    ),
+  )
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog)!)
+  const textures = [gl.createTexture(), gl.createTexture()]
+  return async (pic: NonNullable<Picture['comparison']>) => {
+    const bmp = await createImageBitmap(new Blob([pic.bytes as Uint8Array<ArrayBuffer>]))
+    const old = gl.getParameter(gl.CURRENT_PROGRAM)
+    gl.useProgram(prog)
+    for (let j = 0; j < 2; j++) {
+      gl.activeTexture(gl.TEXTURE6 + j)
+      gl.bindTexture(gl.TEXTURE_2D, textures[j])
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      if (j) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+      else
+        gl.copyTexImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGB,
+          0,
+          0,
+          gl.drawingBufferWidth,
+          gl.drawingBufferHeight,
+          0,
+        )
+      gl.uniform1i(gl.getUniformLocation(prog, j ? 'studyFrame' : 'editFrame'), 6 + j)
+    }
+    bmp.close()
+    gl.uniform1i(
+      gl.getUniformLocation(prog, 'style'),
+      pic.mode === 'Side by side' ? 1 : pic.mode === 'Split' ? 2 : 3,
+    )
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.useProgram(old)
+  }
 }

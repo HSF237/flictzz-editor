@@ -1,3 +1,4 @@
+import { ReferencePanel } from './ReferencePanel'
 import { CutPanel } from './CutPanel'
 import { ReviewAgent } from './ReviewAgent'
 import { LookPanel } from './LookPanel'
@@ -126,7 +127,7 @@ function App({ initial }: { initial: State }) {
   const player = useRef<Player | null>(null),
     canvas = useRef<HTMLCanvasElement>(null)
   const { p, revision } = s,
-    total = duration(p),
+    total = Math.max(duration(p), s.reference?.frames ?? 0),
     single = ids.length === 1 ? p.clips.find((c) => c.id === ids[0]) : undefined
   const source = single ? find(p.media, single.media) : undefined
   const job = s.jobs.find((j) => j.status === 'running'),
@@ -177,7 +178,7 @@ function App({ initial }: { initial: State }) {
     x.mode = mode
     x.seek(x.frame)
     select((old) => old.filter((id) => p.clips.some((c) => c.id === id)))
-  }, [revision, s.ready.join(','), mode])
+  }, [revision, s.ready.join(','), mode, s.reference?.mode, s.reference?.job])
   async function call(req: Request) {
     setError('')
     if (req.type === 'import') setBusy(true)
@@ -442,7 +443,7 @@ function App({ initial }: { initial: State }) {
         <Btn
           label={review ? 'Save frame' : 'Export'}
           styleName="primary"
-          disabled={!total || blocked}
+          disabled={!duration(p) || blocked}
           on={() => call({ type: 'export' })}
         >
           <ArrowUpRight />
@@ -578,13 +579,13 @@ function App({ initial }: { initial: State }) {
             <canvas
               aria-label="Preview"
               ref={canvas}
-              className={!total || blocked ? 'unavailable' : ''}
+              className={(!total && !s.reference?.shots.length) || blocked ? 'unavailable' : ''}
               style={{
                 aspectRatio: p.width + '/' + p.height,
                 width: 'min(100cqw, ' + (100 * p.width) / p.height + 'cqh)',
               }}
             />
-            {(!total || blocked) && (
+            {((!total && !s.reference?.shots.length) || blocked) && (
               <div className="placeholder">
                 <Clapperboard size={32} />
                 <strong>
@@ -614,7 +615,7 @@ function App({ initial }: { initial: State }) {
             </Btn>
             <Btn
               label={playing ? 'Pause' : 'Play'}
-              disabled={!total || blocked}
+              disabled={!duration(p) || blocked}
               styleName="play"
               on={play}
             >
@@ -642,6 +643,7 @@ function App({ initial }: { initial: State }) {
             )}
           </div>
           <div className="properties">
+            {!review && <ReferencePanel {...{ s, edit, call, seek, f, single }} />}
             {single && source ? (
               <div
                 key={single.id}
