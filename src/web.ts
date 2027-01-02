@@ -244,7 +244,8 @@ const saves = new BrowserSaves(
   (project) => thumbs[project.media.find((m) => m.kind !== 'audio')?.id ?? ''],
   () => refresh(state()),
 )
-let changing = false,
+let exporting = false,
+  changing = false,
   importing = false
 function changed() {
   saves.schedule(editor.project)
@@ -272,7 +273,8 @@ async function imageCanvas(file: File) {
   }
 }
 async function changeProject(id?: string) {
-  if (changing || importing) throw Error('Please wait for the current import or project to finish.')
+  if (exporting || changing || importing)
+    throw Error('Please wait for the current import or project to finish.')
   changing = true
   try {
     await saves.flush()
@@ -302,7 +304,7 @@ async function changeProject(id?: string) {
   }
 }
 async function copyProject(name: string) {
-  if (changing || importing) throw Error('Wait for the current operation to finish.')
+  if (exporting || changing || importing) throw Error('Wait for the current operation to finish.')
   changing = true
   try {
     const project = validate({ ...editor.project, name: name.trim() })
@@ -313,6 +315,7 @@ async function copyProject(name: string) {
   }
 }
 function available() {
+  if (exporting) throw Error('Finish or cancel the export before editing.')
   if (changing) throw Error('Opening a project. Try again when it is ready.')
 }
 
@@ -463,6 +466,20 @@ async function read(c: Clip) {
 let playing = false,
   draft = false
 const bridge: Bridge = {
+  movie: {
+    supported: async (r) => (await import('./movie')).supported(editor.project, r),
+    async render(rev, r, signal, progress) {
+      available()
+      editor.guard(rev)
+      if (importing || playing) throw Error('Pause playback and wait for imports to finish.')
+      exporting = true
+      try {
+        return await (await import('./movie')).renderMovie(editor.project, r, signal, progress, read)
+      } finally {
+        exporting = false
+      }
+    },
+  },
   projects: {
     list: listProjects,
     open: changeProject,
@@ -667,7 +684,11 @@ export const restored = resumeId
     })
   : Promise.resolve()
 window.addEventListener('beforeunload', (e) => {
-  if (saves.status.phase === 'saving' || (saves.status.phase === 'error' && saves.status.id)) {
+  if (
+    exporting ||
+    saves.status.phase === 'saving' ||
+    (saves.status.phase === 'error' && saves.status.id)
+  ) {
     e.preventDefault()
     e.returnValue = true
   }

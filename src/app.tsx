@@ -1,3 +1,4 @@
+import { MovieDialog } from './MovieDialog'
 import { ProjectsPanel } from './ProjectsPanel'
 import { BrandPanel } from './BrandPanel'
 import { ReferencePanel } from './ReferencePanel'
@@ -256,13 +257,25 @@ function App({ initial }: { initial: State }) {
     if (playing) seek(player.current!.frame)
     setModal('Projects')
   }
+  const movie = () => {
+    if (busy || !duration(p) || blocked) return
+    if (playing) seek(player.current!.frame)
+    setModal('Export video')
+  }
   const commands: [string, string, () => void][] = [
     ['New project', 'Ctrl+N', () => call({ type: 'new' })],
     ['Open project', 'Ctrl+O', review ? projects : () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
     ['Save as', 'Ctrl+Shift+S', review ? projects : () => call({ type: 'saveAs' })],
     ['Import media', 'Ctrl+I', () => call({ type: 'import' })],
-    [review ? 'Save frame' : 'Export H.264', 'Ctrl+E', () => call({ type: 'export' })],
+    [
+      review ? 'Export video' : 'Export H.264',
+      'Ctrl+E',
+      review ? movie : () => call({ type: 'export' }),
+    ],
+    ...(review
+      ? [['Save frame', 'Ctrl+Shift+E', () => call({ type: 'export' })] as [string, string, () => void]]
+      : []),
     ['Undo', 'Ctrl+Z', () => call({ type: 'undo', revision })],
     ['Redo', 'Ctrl+Shift+Z', () => call({ type: 'redo', revision })],
     ['Play / pause', 'Space', play],
@@ -307,6 +320,7 @@ function App({ initial }: { initial: State }) {
       if (['Background jobs'].includes(commands[i][0])) commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (modal === 'Export video') return
       if (e.key === 'Escape') {
         setModal('')
         setError('')
@@ -373,7 +387,7 @@ function App({ initial }: { initial: State }) {
         if (!api.drop || !e.dataTransfer.files.length) return
         e.preventDefault()
         e.stopPropagation()
-        if (busy) return
+        if (busy || modal) return
         setBusy(true)
         setError('')
         try {
@@ -466,14 +480,22 @@ function App({ initial }: { initial: State }) {
         <Btn label="History" on={() => setModal('History')}>
           <History />
         </Btn>
+        {review && (
+          <Btn
+            label="Save frame"
+            disabled={!duration(p) || blocked || playing || busy}
+            on={() => call({ type: 'export' })}
+          >
+            <Still />
+          </Btn>
+        )}
         <Btn
-          label={review ? 'Save frame' : 'Export'}
+          label="Export"
           styleName="primary"
-          disabled={!duration(p) || blocked || (review && playing)}
-          on={() => call({ type: 'export' })}
+          disabled={!duration(p) || blocked || busy}
+          on={review ? movie : () => call({ type: 'export' })}
         >
-          <ArrowUpRight />
-          {review ? 'Save frame' : 'Export'}
+          <ArrowUpRight /> Export
         </Btn>
       </header>
       <section className="workspace">
@@ -984,7 +1006,10 @@ function App({ initial }: { initial: State }) {
           </>
         )}
       </footer>
-      {modal && (
+      {review && modal === 'Export video' && (
+        <MovieDialog s={s} playhead={f} close={() => setModal('')} />
+      )}
+      {modal && modal !== 'Export video' && (
         <div
           className="overlay"
           onMouseDown={(e) => {
@@ -1237,8 +1262,12 @@ function App({ initial }: { initial: State }) {
               {modal === 'Browser preview' && (
                 <p>
                   Import videos, sound files and images. Projects autosave to this browser. Open Projects
-                  to switch edits or save a copy. Clearing site data removes local projects. Use desktop
-                  for saved project files and video export.
+                  to switch edits or save a copy. Clearing site data removes local projects. Export video
+                  downloads a local movie in a format supported by this browser. Use desktop for portable
+                  project files.{' '}
+                  <a className="sourceLink" href="./MEDIA-LICENSES.txt" target="_blank" rel="noreferrer">
+                    Media licenses ↗
+                  </a>
                 </p>
               )}
               {modal === 'Layout saved' && <p>Panel sizes will be restored at launch.</p>}

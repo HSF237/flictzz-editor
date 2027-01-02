@@ -13,6 +13,8 @@ Install Node.js 24 x64 with npm. Extract the release ZIP, open **Flictzz-Setup.e
 
 ## Browser and agents
 
-[Open the browser editor](https://flictzz-editor.vercel.app). Import replaces the untouched example and places the files on the timeline. Wait for the saved indicator. Ctrl+S saves now. Reload the tab to resume, or open **Projects** (Ctrl+O) in the same browser to choose a saved edit. Use **Save a copy** before experimenting. Storage is local to this browser and site. Keep your source files because clearing site data removes projects and media. Save frame creates a PNG. Use desktop for video export.
+[Open the browser editor](https://flictzz-editor.vercel.app). Import replaces the untouched example and places the files on the timeline. Wait for the saved indicator. Ctrl+S saves now. Reload the tab to resume, or open **Projects** (Ctrl+O) in the same browser to choose a saved edit. Use **Save a copy** before experimenting. Storage is local to this browser and site. Keep your source files because clearing site data removes projects and media.
+
+Click **Export** (Ctrl+E) to download a video. Choose a supported MP4 or WebM format, check the audio box and pick the first and last frames to include. **Start here** and **End here** use the paused playhead. Keep the tab open until the download starts. Try half size or a shorter range for large edits. Use the still image button (Ctrl+Shift+E) for PNG.
 
 Choose **AI** in the header to connect a local client. [CONNECT.md](CONNECT.md) covers Claude Desktop, Codex and Antigravity. Grant only the folders needed for your project. Use [STATUS.md](STATUS.md) to check known limitations and test results.

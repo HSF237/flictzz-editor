@@ -26,6 +26,7 @@ function compositor() {
 }
 const preview = compositor(),
   output = compositor()
+export const renderMovieFrame = (pic: Picture) => output<ImageBitmap>(pic)
 window.studio.render((pic) => output<Uint8Array>(pic, true))
 export type Mode = 'half' | 'quarter' | 'full'
 export class Player {

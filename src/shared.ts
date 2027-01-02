@@ -96,6 +96,7 @@ export type Request =
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
+  movie?: import('./moviePlan').MovieBridge
   projects?: import('./webProjects').Projects
   direct?: (
     rev: number,

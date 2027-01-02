@@ -23,8 +23,9 @@ try {
   const { gen } = await import('./desktop.mjs')
   const path = process.cwd() + '/work/'
   const batch = !!process.env.BATCH
+  const mixed = process.env.BATCH === '50'
   const files = batch
-    ? Array.from({ length: 12 }, (_, i) => path + 'Batch' + i + '.mp4')
+    ? Array.from({ length: mixed ? 50 : 12 }, (_, i) => path + 'Batch' + i + '.mp4')
     : [path + 'One.mp4', path + 'Two.mp4', path + 'Three.mp4']
   gen(
     '-f',
@@ -48,7 +49,29 @@ try {
     files[0],
   )
   const { copyFile } = await import('node:fs/promises')
-  for (const f of files.slice(1)) await copyFile(files[0], f)
+  for (const f of files.slice(1, mixed ? -1 : undefined)) await copyFile(files[0], f)
+  if (mixed)
+    gen(
+      '-f',
+      'lavfi',
+      '-i',
+      'color=blue:size=3840x2160:duration=5:rate=30',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=mono',
+      '-t',
+      '5',
+      '-preset',
+      'ultrafast',
+      '-threads',
+      '3',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      files.at(-1),
+    )
   const picker = w.waitForEvent('filechooser')
   await w.getByRole('button', { name: 'Import media', exact: true }).click()
   const fc = await picker
@@ -65,8 +88,30 @@ try {
       files.map((x) => x.slice(path.length)),
     )
     assert.ok(state.p.media.every((m) => m.audio && state.audio[m.id]?.wave.length > 250))
-    assert.equal(state.p.clips.at(-1).start, 3300)
-    console.log('12 ordered clips, audio and waveforms passed')
+    const last = (files.length - 1) * 300
+    assert.equal(state.p.clips.at(-1).start, last)
+    console.log(files.length, 'ordered clips, audio and waveforms passed')
+    await w.waitForSelector('.saveStatus.saved', { timeout: 90000 })
+    console.log('Import including save ms', Date.now() - t)
+    if (mixed) {
+      assert.equal(state.p.media.at(-1).width, 3840)
+      await w.reload()
+      await w.waitForSelector('canvas[data-frame="0"]', { timeout: 60000 })
+      const restored = await w.evaluate(() => window.studio.call({ type: 'state' }))
+      assert.deepEqual(restored.p, state.p)
+      await w.getByLabel('Frame', { exact: true }).fill(String(last))
+      await w.keyboard.press('Enter')
+      await w.waitForSelector('canvas[data-frame="' + last + '"]')
+      const pixel = await w.evaluate(() => {
+        const ctx = document.createElement('canvas').getContext('2d')
+        ctx.drawImage(document.querySelector('.screen canvas'), 0, 0, 96, 54)
+        return [...ctx.getImageData(48, 27, 1, 1).data]
+      })
+      assert.ok(pixel[2] > 215 && pixel[0] < 25)
+      console.log('Reload and seek to last 4K clip passed', pixel)
+      await w.getByLabel('Frame', { exact: true }).fill('0')
+      await w.keyboard.press('Enter')
+    }
   }
   if (process.env.FX) {
     await w.evaluate(async (heavy) => {

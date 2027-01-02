@@ -71,7 +71,7 @@ The image-only Vite build exercised the shared UI, canvas, playback, split, undo
 
 ## Web video
 
-Multi-file selection and drop support, local browser decoders, shared waveform/beat analysis and audio processing, and automatic batch placement. Local Chromium imported MP4 with AAC, VP9 WebM, PNG and WAV together. The test checked non-silent PCM, playback, red frame 59 and blue frame 60, and undo of the entire batch. Browser codec availability varies. The 256 MiB per-file audio extraction limit and 384 MiB total PCM budget can result in silent video. Web edits are in-memory and the browser saves single frames. Desktop handles video export.
+Multi-file selection and drop support, local browser decoders, shared waveform/beat analysis and audio processing, and automatic batch placement. Local Chromium imported MP4 with AAC, VP9 WebM, PNG and WAV together. The test checked non-silent PCM, playback, red frame 59 and blue frame 60, and undo of the entire batch. Browser codec availability varies. The 256 MiB per-file audio extraction limit and 384 MiB total PCM budget can result in silent video. This milestone initially supported in-memory editing and browser PNG downloads. See the later entries for browser persistence and movie output.
 
 ## Milestone 6 · Reference study
 
@@ -100,7 +100,7 @@ Performance baseline in Chromium with software WebGL, three consecutive two-seco
 
 These are single runs, sensitive to load. File loading itself was slower in this run. CPU-heavy effects, unusual codecs, long GOPs, speed ramps, high-res clips and several independent sources can still stutter. Moving saturation is approximate. Pause for the full shader. No claim of 30 fps sustained at half resolution or measurements on the Windows GT 710. The browser keeps imported sources for undo until reload.
 
-### Final browser measurements · 2 January 2027
+### Earlier browser playback measurements · 2 January 2027
 
 Reuse the scaled preview when the decoder has not produced a new image, with a 40 ms time limit. Open the first decoder while reading its audio, keep it ready briefly for first paint and reuse waveform workers. Up to three small files load together. Batches with a file above 32 MiB use one at a time.
 
@@ -140,6 +140,14 @@ Reproduce with the review build served at 127.0.0.1 port 4677 and a graphical se
 - Seven unit tests passed. The new test compares indexed playback with a full scan across 505 frames with gaps, ties, muted tracks, stills and audio. In a synthetic 3,000-clip Node run, 2,400 layer and lookahead queries took 11 ms with the index and 3,994 ms with the previous scan. This isolates lookup cost.
 - Browser review and project restart tests passed. Three two-second 1080p30 test clips took 1.02 s to import. The software-rendered Chromium run presented 38.4 canvas updates/s on the 60 fps timeline with adaptive quarter resolution. Median render cost was 3.5 ms and the worst gap was 171 ms. This is a single Linux run, includes repeated source frames and still shows stalls. Target laptop results remain unverified.
 
+### Local browser movie export and batch verification · 2 January 2027
+
+- Export renders the entire timeline or an inclusive first-to-last frame selection at the project rate. Full size and compatible half-size output use the WebGL worker, including effects when Draft preview is selected. A clip decoder advances through source timestamps and can fall back to browser seeking. The preview clock does not drive the encode.
+- The dialog offers supported MP4 (H.264, optional AAC) and WebM (VP9, optional Opus) choices, an estimated size, progress, cancel and download again. The media toolkit and AAC fallback are loaded on demand. No video or audio is sent to a render service.
+- Both builds, strict TypeScript and eight unit tests passed on Linux. The Chromium project and editing suites passed again. In test/movie.mjs the exported 320 × 180 MP4 contained exactly 30 frames from a selected range. The cut to a trimmed blue clip landed at frame 15. FFmpeg decoded stereo AAC at 48 kHz. The cue crossed threshold at sample 24,128, about 2.7 ms from target. The half-size silent MP4 retained the grayscale effect in Draft, with 60 frames. VP9 and Opus, cancel, keyboard commands and resuming playback also passed. The desktop smoke test produced 60 frames, with SSIM 0.983207 at frame 1.
+- Ran test/perf.mjs with BATCH=50 using 49 copies of a five-second 720p30 clip and one five-second solid 4K30 clip. The 50 clips retained order, sound metadata and waveforms. Reload and seeking to the final 4K clip and back passed. The complete run took 7.93 s to import, 8.50 s including save, during a separate desktop export. The earlier idle run took 2.58 s to import, 2.75 s including save, and reached the 4K clip. Its test harness then waited for frame zero without first returning there. Fixed that test step for the complete run. These short generated fixtures do not establish long-session memory stability or real-world camera performance.
+- Browser movie exports require supported codecs. Output is buffered in memory and limited to 256 MiB, with an early estimate. Keep the tab open. Browser exports lock edits while rendering and cannot resume after closing the tab. The desktop export queue remains separate.
+
 ### Open work
 
-The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent and range video output, untouched audio passthrough, and broader parity between agents and the UI. The Vercel version is a local browser editing preview, with single-frame output and browser-local project storage. Desktop provides saved projects and video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.
+The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent output and desktop range export, untouched audio passthrough, and broader parity between agents and the UI. The Vercel editor has browser-local project storage, PNG downloads and movie export. Desktop supports portable project files and resumable video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.

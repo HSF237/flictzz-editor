@@ -24,6 +24,8 @@ The optional [U²-Net small weights](https://github.com/xuebinqin/U-2-Net) by Qi
 
 The test-only [ggml-tiny.en.bin model](https://huggingface.co/ggerganov/whisper.cpp) is listed as MIT, SHA-256 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f. The whisper.cpp binding is MIT. OpenCV 4.12 is Apache-2.0, with its npm wrapper listed below. The MCPB packaging CLI (@anthropic-ai/mcpb 2.1.2, MIT) is used for development only. The bundled extension contains this project's own Node bridge and manifest.
 
+Browser export loads Mediabunny on demand. The optional AAC encoder includes a WebAssembly build of FFmpeg. See [media licenses, sources and rebuild instructions](public/MEDIA-LICENSES.txt).
+
 The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0. Full notices accompany each build in public/FONT-LICENSES.txt. No model or song is included. The browser sample uses original procedural artwork. The interface requests Segoe UI, Arial, Consolas, Liberation Mono and generic system fallbacks already installed by the OS. Test patterns, silence and a timing pulse are generated locally for verification only.
 
 | Package and version | Declared licence |
@@ -35,3 +37,43 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
     .join('\n') +
   '\n'
 writeFileSync('LICENSES.md', report)
+
+const aac = 'node_modules/@mediabunny/aac-encoder/'
+const mediaVersion = lock.packages['node_modules/mediabunny'].version
+const aacVersion = lock.packages['node_modules/@mediabunny/aac-encoder'].version
+const instructions = readFileSync(aac + 'README.md', 'utf8')
+const mediaNotice =
+  `Flictzz Editor browser export
+Mediabunny ${mediaVersion} and @mediabunny/aac-encoder ${aacVersion}
+Copyright (c) Vanilagy and contributors, MPL-2.0
+The original packages include TypeScript source and are available from
+https://registry.npmjs.org/mediabunny/-/mediabunny-${mediaVersion}.tgz
+https://registry.npmjs.org/@mediabunny/aac-encoder/-/aac-encoder-${aacVersion}.tgz
+
+The optional AAC encoder includes an unmodified FFmpeg build (LGPL 2.1 or later).
+FFmpeg contributors, https://ffmpeg.org/
+Corresponding source
+https://github.com/FFmpeg/FFmpeg/archive/60a2818f76dcd1fee3155b1791304af104a0fc1b.tar.gz
+Flictzz source and package lock
+https://github.com/HSF237/flictzz-editor
+
+To use your own version, rebuild the encoder following its instructions below.
+Run npm ci in the editor source tree, install your rebuilt encoder package
+with npm install --no-save /path/to/package and run npm run build:review.
+Modification for your own use and reverse engineering for debugging these
+modifications are permitted.
+
+` +
+  instructions.slice(instructions.indexOf('[Install Emscripten]')) +
+  '\n'
+writeFileSync(
+  'public/MEDIA-LICENSES.txt',
+  mediaNotice +
+    [
+      'node_modules/mediabunny/LICENSE',
+      aac + 'licenses/ffmpeg/LICENSE.md',
+      aac + 'licenses/ffmpeg/COPYING.LGPLv2.1',
+    ]
+      .map((path) => readFileSync(path, 'utf8'))
+      .join('\n'),
+)
