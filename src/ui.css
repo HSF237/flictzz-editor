@@ -859,3 +859,54 @@ dialog.studioDialog {
   position: relative;
   z-index: 3;
 }
+
+/* Timeline with its scroll bars */
+.timeline-area {
+  display: grid;
+  grid-template: minmax(0, 1fr) 18px / minmax(0, 1fr) 16px;
+  background: var(--panel);
+}
+.timeline-area .timeline {
+  min-width: 0;
+}
+.cursorline {
+  height: calc(100% - 19px);
+}
+.scrollBar {
+  position: relative;
+  border-radius: 9px;
+  background: var(--well);
+  touch-action: none;
+  cursor: pointer;
+}
+.scrollBar.x {
+  grid-column: 1;
+  margin: 3px 4px 3px 166px;
+}
+.scrollBar.y {
+  grid-area: 1 / 2;
+  margin: 34px 3px 2px;
+}
+.scrollBar div {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: #5b6373;
+  transition: background 0.14s var(--ease);
+}
+.scrollBar.x div {
+  right: auto;
+}
+.scrollBar.y div {
+  bottom: auto;
+}
+.scrollBar:hover div,
+.scrollBar:active div {
+  background: var(--accent);
+}
+.scrollBar[aria-disabled='true'] {
+  cursor: default;
+}
+.scrollBar[aria-disabled='true'] div {
+  background: #2b303a;
+}

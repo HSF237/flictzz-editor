@@ -17,6 +17,82 @@ const left = 164,
   top = 32,
   row = 56
 
+/** Scroll bar for the timeline. Drag it, click beside it, or use the keyboard. */
+function ScrollBar({
+  axis,
+  value,
+  max,
+  view,
+  on,
+}: {
+  axis: 'x' | 'y'
+  value: number
+  max: number
+  view: number
+  on: (n: number) => void
+}) {
+  const track = useRef<HTMLDivElement>(null),
+    grab = useRef<number | null>(null)
+  const across = axis === 'x',
+    share = max > 0 ? Math.max(0.06, view / (view + max)) : 1,
+    at = max > 0 ? Math.min(1, value / max) : 0
+  const set = (n: number) => on(Math.max(0, Math.min(max, n)))
+  const spot = (e: PointerEvent) => {
+    const r = track.current!.getBoundingClientRect()
+    return across ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height
+  }
+  const go = (p: number) => set(((p - grab.current!) / Math.max(0.001, 1 - share)) * max)
+  return (
+    <div
+      ref={track}
+      className={'scrollBar ' + axis}
+      role="scrollbar"
+      aria-label={across ? 'Scroll timeline' : 'Scroll tracks'}
+      aria-orientation={across ? 'horizontal' : 'vertical'}
+      aria-controls="timelineCanvas"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(at * 100)}
+      aria-disabled={max <= 0}
+      tabIndex={max > 0 ? 0 : -1}
+      onKeyDown={(e) => {
+        const step = {
+          [across ? 'ArrowLeft' : 'ArrowUp']: -60,
+          [across ? 'ArrowRight' : 'ArrowDown']: 60,
+          PageUp: -view * 0.8,
+          PageDown: view * 0.8,
+          Home: -max,
+          End: max,
+        }[e.key]
+        if (!step) return
+        e.preventDefault()
+        e.stopPropagation()
+        set(value + step)
+      }}
+      onPointerDown={(e) => {
+        if (e.button || max <= 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        const p = spot(e),
+          start = at * (1 - share)
+        // Outside the handle, bring its middle to the pointer.
+        grab.current = p >= start && p <= start + share ? p - start : share / 2
+        go(p)
+      }}
+      onPointerMove={(e) => {
+        if (grab.current !== null) go(spot(e))
+      }}
+      onPointerUp={() => (grab.current = null)}
+      onPointerCancel={() => (grab.current = null)}
+    >
+      <div
+        style={{
+          [across ? 'width' : 'height']: share * 100 + '%',
+          [across ? 'left' : 'top']: at * (1 - share) * 100 + '%',
+        }}
+      />
+    </div>
+  )
+}
 export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const images = useRef(new Map<string, HTMLImageElement>()).current
@@ -36,6 +112,24 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
     clips: Clip[]
     anchor?: Clip
   } | null>(null)
+  const [area, setArea] = useState({ w: 0, h: 0 })
+  // Leave some empty room after the last clip.
+  const maxX = Math.max(0, duration(p) * step - area.w * 0.8),
+    maxY = Math.max(0, p.tracks.length * row - area.h)
+  useEffect(() => {
+    const canvas = ref.current!
+    const measure = () =>
+      setArea({ w: Math.max(0, canvas.clientWidth - left), h: Math.max(0, canvas.clientHeight - top) })
+    const watch = new ResizeObserver(measure)
+    watch.observe(canvas)
+    return () => watch.disconnect()
+  }, [])
+  // Zooming out or deleting clips can leave the view past the end.
+  useEffect(() => {
+    if (!area.w) return
+    setScroll((n) => Math.min(n, maxX))
+    setY((n) => Math.min(n, maxY))
+  }, [maxX, maxY, area.w])
   const startX = (n: number) => left + n * step - scroll
   const line = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -337,6 +431,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
       />
       <canvas
         ref={ref}
+        id="timelineCanvas"
         aria-label="Timeline"
         className="timeline"
         onPointerDown={down}
@@ -359,22 +454,8 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
         }}
         onWheel={(e) => {
           if (e.shiftKey || e.deltaX || tracks.length * row <= e.currentTarget.clientHeight - top)
-            setScroll(
-              Math.min(
-                Math.max(duration(p) * step, wheelLimit()),
-                Math.max(0, scroll + (e.deltaX || e.deltaY)),
-              ),
-            )
-          else
-            setY(
-              Math.max(
-                0,
-                Math.min(y + e.deltaY, tracks.length * row + top - e.currentTarget.clientHeight),
-              ),
-            )
-          function wheelLimit() {
-            return zoom * 20
-          }
+            setScroll(Math.max(0, Math.min(maxX, scroll + (e.deltaX || e.deltaY))))
+          else setY(Math.max(0, Math.min(maxY, y + e.deltaY)))
         }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -383,6 +464,8 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
           if (t && id) drop(id, t.id, timeAt(e.nativeEvent.offsetX))
         }}
       />
+      <ScrollBar axis="y" value={y} max={maxY} view={area.h} on={setY} />
+      <ScrollBar axis="x" value={scroll} max={maxX} view={area.w} on={setScroll} />
     </div>
   )
 }
