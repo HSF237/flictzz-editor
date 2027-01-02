@@ -17,6 +17,7 @@ try {
   w.on('console', (e) => {
     if (e.type() === 'error') console.log(e.text().slice(0, 180))
   })
+  await w.evaluate(() => localStorage.removeItem('flictzz-preview'))
   await w.reload()
   await w.waitForSelector('canvas[data-frame="0"]', { timeout: 25000 })
   await w.waitForTimeout(400)
@@ -163,7 +164,7 @@ try {
   await w.getByText('Effects & colour', { exact: true }).click()
   await w.getByLabel('Effect', { exact: true }).selectOption('Hue')
   await w.getByRole('button', { name: 'Add effect', exact: true }).click()
-  console.log('Test width',initial.p.width)
+  console.log('Test width', initial.p.width)
   const verifyColour = async (moving) =>
     w.waitForFunction(
       (moving) => {
@@ -189,6 +190,21 @@ try {
   await w.getByRole('button', { name: 'Undo', exact: true }).click()
   await w.waitForFunction(() => !document.querySelectorAll('.asset').length)
   console.log('Multiple video import, sound, cut and batch undo passed')
+  await w.getByRole('button', { name: 'Redo', exact: true }).click()
+  await w.getByRole('button', { name: 'Append Red.mp4', exact: true }).click()
+  await w.getByText('Effects & colour', { exact: true }).click()
+  await w.getByRole('button', { name: 'Black & white', exact: true }).click()
+  await w.waitForFunction(
+    async () => (await window.studio.call({ type: 'state' })).p.clips.at(-1).effects?.length === 2,
+  )
+  await w.waitForFunction(() => {
+    const c = document.querySelector('.screen canvas'),
+      g = document.createElement('canvas').getContext('2d')
+    g.drawImage(c, 0, 0, 40, 40)
+    const [r, g1, b] = g.getImageData(20, 20, 1, 1).data
+    return Math.abs(r - g1) < 6 && Math.abs(g1 - b) < 6 && r > 25
+  })
+  console.log('Black and white effect stack passed')
 } finally {
   await b.close()
 }

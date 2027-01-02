@@ -53,3 +53,13 @@ Expand Reference study and load a finished edit. Select a shot to jump, copy tim
 The viewer shows canvas updates in the trailing second. For complex edits select **Draft · skip FX** in the quality menu. During playback it uses quarter size and bypasses the effect stack, grade and transition. Pausing restores the half-size view with effects. Select **Full still** to inspect the best available frame. The desktop exporter always uses the project resolution. Draft keeps titles, masks and timing changes.
 
 In the browser the first import replaces the untouched sample. A counter shows import progress. Codecs and the memory available to decode audio still matter. Keep the originals and finish important work in the desktop app. A page refresh clears web edits.
+
+### Branding and verification
+
+Use **Brand kit** to save a logo reference, font, two colours, signature and end-card copy with the project. **Suggest corner** compares the contrast and brightness in four areas of the current viewer image. Check the choice against the entire shot. Add a logo or signature on its own track and adjust the blend, position or opacity in Properties. **Append end card** adds two seconds. Each addition is undoable.
+
+Open **Jobs** with Ctrl+J after a desktop export and expand **Quality check**. Select a flag to jump into the current timeline. The check uses the export snapshot. If you edited while exporting, those frame numbers may have moved. For reproducible test conditions and limitations see STATUS.md.
+
+### Windows setup
+
+See [QUICKSTART.md](QUICKSTART.md) for the one-page guide. Build the per-user development installer from the repository root using NSIS 3.11. Create a release directory, then run `makensis setup.nsi`. It packages source and the dependency lock. On the PC it installs the locked packages and creates a Start menu shortcut after building successfully. It does not bundle model weights. To remove the install, close the editor and remove its shortcut and installation folder after checking for your own files. The separate project files and recovery data remain.

@@ -45,7 +45,16 @@ export const props = z.strictObject({
 })
 export const clip = props.extend({ id, media: id })
 export const marker = z.strictObject({ id, frame, label: name })
+const brand = z.strictObject({
+  signature: z.string().trim().min(1).max(32),
+  outro: z.string().trim().min(1).max(32),
+  font: z.string().regex(/^[\w -]{1,80}$/),
+  ink: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  logo: id.optional(),
+})
 const schema = settings.extend({
+  kit: brand.optional(),
   version: z.literal(1),
   grid: grid.optional(),
   slots: z.array(slot).optional(),
@@ -61,6 +70,7 @@ export type Media = z.infer<typeof media>
 export type Rate = Project['rate']
 export const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('preset'), value: saved }),
+  z.strictObject({ op: z.literal('kit'), value: brand }),
   z.strictObject({ op: z.literal('slots'), value: z.array(slot) }),
   z.strictObject({ op: z.literal('beats'), value: grid.nullable() }),
   z.strictObject({ op: z.literal('settings'), value: settings.partial() }),
@@ -142,6 +152,8 @@ export function validate(raw: unknown) {
   const p = schema.parse(raw)
   for (const list of [p.tracks, p.media, p.clips, p.markers])
     if (new Set(list.map((i) => i.id)).size !== list.length) throw Error('Duplicate ID. Use a new ID.')
+  if (p.kit?.logo && find(p.media, p.kit.logo).kind !== 'image')
+    throw Error('Choose an image as your logo.')
   const ends = new Map<string, number>()
   for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
     const m = find(p.media, c.media)
@@ -164,6 +176,9 @@ function apply(p: Project, a: Command) {
   switch (a.op) {
     case 'preset':
       p.presets = [...(p.presets ?? []).filter((x) => x.name !== a.value.name), a.value]
+      return
+    case 'kit':
+      p.kit = a.value
       return
     case 'slots':
       p.slots = a.value

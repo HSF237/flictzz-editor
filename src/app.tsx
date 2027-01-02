@@ -1,3 +1,4 @@
+import { BrandPanel } from './BrandPanel'
 import { ReferencePanel } from './ReferencePanel'
 import { CutPanel } from './CutPanel'
 import { ReviewAgent } from './ReviewAgent'
@@ -657,6 +658,7 @@ function App({ initial }: { initial: State }) {
             )}
           </div>
           <div className="properties">
+            <BrandPanel p={p} c={single} edit={edit} canvas={canvas.current} select={select} />
             {!review && <ReferencePanel {...{ s, edit, call, seek, f, single }} />}
             {single && source ? (
               <div
@@ -1021,6 +1023,38 @@ function App({ initial }: { initial: State }) {
                         )}
                       </div>
                       {j.status === 'running' && <p>{j.eta ?? '…'} s remaining</p>}
+                      {j.scanError && <p>{j.scanError}</p>}
+                      {j.report && (
+                        <details className="quality">
+                          <summary>
+                            Quality check · {j.report.issues.length + j.report.omitted} flags
+                          </summary>
+                          <p>
+                            {j.report.frames} / {j.report.expected} frames ·{' '}
+                            {j.report.seconds.toFixed(3)} s · {j.report.cuts} visible cuts
+                          </p>
+                          {j.report.lufs !== undefined && (
+                            <p>
+                              {j.report.lufs} LUFS ·{' '}
+                              {j.report.peak === undefined
+                                ? 'No measured peak'
+                                : j.report.peak + ' dBFS peak'}
+                            </p>
+                          )}
+                          {j.report.issues.map(({ frame, text }, i) => (
+                            <button
+                              key={i}
+                              onClick={() => {
+                                setModal('')
+                                seek(frame)
+                              }}
+                            >
+                              Frame {frame} · {text}
+                            </button>
+                          ))}
+                          {j.report.omitted > 0 && <p>{j.report.omitted} more flags</p>}
+                        </details>
+                      )}
                       {j.error && j.status === 'failed' && <p>{j.error}</p>}
                     </div>
                   ))}

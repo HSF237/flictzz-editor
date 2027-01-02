@@ -275,7 +275,8 @@ async function imported(dropped?: File[]) {
       const slot = index++,
         file = files[slot]
       try {
-        if (!file.type.startsWith('image/')) ordered[slot] = await ingest(file, old.rate, thumbs)
+        if (!file.type.startsWith('image/'))
+          ordered[slot] = await ingest(file, old.rate, thumbs, slot === 0)
         else {
           const bmp = await createImageBitmap(file)
           try {
@@ -298,7 +299,7 @@ async function imported(dropped?: File[]) {
   try {
     await Promise.all(
       Array.from(
-        { length: files.some((x) => x.size > 32 * 1024 ** 2) ? 1 : Math.min(files.length, 2) },
+        { length: files.some((x) => x.size > 32 * 1024 ** 2) ? 1 : Math.min(files.length, 3) },
         consume,
       ),
     )

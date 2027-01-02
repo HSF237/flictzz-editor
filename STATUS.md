@@ -30,8 +30,8 @@ Test media was generated locally. Electron ran in a virtual display with softwar
 - Twelve isolated half-proxy seeks on the software renderer took 72–1144 ms from request through WebGL presentation (median 273 ms, 320 × 180 source on a 1920 × 1080 canvas). The 100 ms target was missed here.
 - The timing tests use small generated clips. Fidelity was measured on one full-size frame. The proxy read microbenchmark excludes IPC, decoding and drawing. Long runs and unusual codecs still need testing.
 - Proxies are lossless PNG sequences and can consume considerable disk space. Rebuilding later pieces re-decodes earlier timestamps. Full still seeks are slower than proxy seeks. Keep all inputs unchanged during an export. No proxy cache eviction UI yet.
-- Project paths require media on the same drive. Rate locks after import. The timeline has basic cross-media tracks. Advanced edit modes, nesting, custom shortcuts, text and effects are pending. CTRL+K lists current actions.
-- Development source distribution only. No Windows installer or signing test.
+- Project paths require media on the same drive. Rate locks after import. The timeline has basic cross-media tracks. Advanced edit modes, nesting and custom shortcuts remain open. See milestone 4 for type and effects. CTRL+K lists current actions.
+- The development installer is unsigned. Windows installation is unverified.
 
 ## Milestone 2 · MCP
 
@@ -79,11 +79,11 @@ Multi-file selection and drop support, local browser decoders, shared waveform/b
 - Generated 48-frame test with cuts at 18 and 30 detected both exactly. A blue shot matched at frame zero with 1.0 similarity. The test measured 18 camera samples and applied and undid them. A screenshot caught a WebGL copy format issue. After fixing it, pixel tests passed for side-by-side, split and difference. The decoded export stayed blue on all 48 frames with comparison enabled.
 - Scene matching uses reduced RGB images. Fades, text regions and camera motion are estimates. Textureless scenes, motion of people and large changes can give false matches or drift. Numeric motion accuracy on real footage remains unverified. Reference sessions are temporary.
 
-## Milestone 7 · In progress
+## Milestone 7 · Finishing tools and performance
 
 Performance baseline in Chromium with software WebGL, three consecutive two-second 1080p30 MP4s and a 60 fps timeline. Import took 1.87 s, with 1.6 canvas presentations per second and a 1398 ms worst gap. This is a development host measurement.
 
-### Playback update
+### Initial playback update
 
 - Web now uses direct 2D decoding for ordinary cuts, motion and titles, transferable bitmaps for other stacks, decoder reuse across copies of a shot, limited preloading and gentler clock correction. Imports have an ordered two-file pool, serial large-file handling and a worker for waveform analysis over three seconds. The normal PCM path avoids per-sample DSP. A late audio callback no longer stops playback. Draft bypasses expensive looks during playback only.
 - Both apps move the playhead independently of the timeline artwork. The rate meter counts canvas updates over the last second, including repeated source frames. A Chromium test checked the colour change with Draft on and off during playback and on pause. Batch import with audio, both sides of a cut, undo, titles, PNG output and local agent pairing passed.
@@ -99,3 +99,35 @@ Performance baseline in Chromium with software WebGL, three consecutive two-seco
 | Three-file import | 506 ms | 834 ms |
 
 These are single runs, sensitive to load. File loading itself was slower in this run. CPU-heavy effects, unusual codecs, long GOPs, speed ramps, high-res clips and several independent sources can still stutter. Moving saturation is approximate. Pause for the full shader. No claim of 30 fps sustained at half resolution or measurements on the Windows GT 710. The browser keeps imported sources for undo until reload.
+
+### Final browser measurements · 2 January 2027
+
+Reuse the scaled preview when the decoder has not produced a new image, with a 40 ms time limit. Open the first decoder while reading its audio, keep it ready briefly for first paint and reuse waveform workers. Up to three small files load together. Batches with a file above 32 MiB use one at a time.
+
+The table compares the earlier web import build against the updated browser build on this Linux host. Both used the same virtual display, SwiftShader and disabled GPU rasterization and display compositing. The old build values are single runs. New values are medians of three runs unless marked otherwise.
+
+| Generated test | Earlier | Updated |
+| --- | ---: | ---: |
+| Three consecutive 1080p30 MP4 clips on a 60 fps timeline | 3.9 fps | 33.4 fps (29.7–35.4) |
+| Typical time to draw one frame | 201 ms | 6.4 ms |
+| Longest presentation gap on consecutive clips | 530 ms | 140 ms (112–408) |
+| Three layers using the same shot, animated title, exposure and saturation | 1.1 fps | 31.1 fps (18.4–36.1) |
+| Three short 1080p files loaded | 506 ms | 759 ms (439–808) |
+| Twelve 5 s 720p files loaded, single runs | 2061 ms | 1872 ms |
+
+The full twelve-clip batch retained its order, audio and waveforms. The smaller import was slower in the median run. The throughput figures count canvas presentations, including repeated frames. The three-layer test shares a decoder and does not establish performance with three different videos. The largest gap on any layered run was 1141 ms. The viewer dropped from half to quarter size. Stable 30 fps at half resolution, sub-100 ms scrubbing and the 3 GB memory goal on Windows remain unverified.
+
+Reproduce with the review build served at 127.0.0.1 port 4677 and a graphical session. Run `node test/perf.mjs` with EXTRA set to `--disable-gpu-rasterization --disable-gpu-compositing`. Use FX=heavy for the layered case or BATCH=1 for the twelve-video test. The browser regression also checked frame 59 red and frame 60 blue, Draft bypass and restoration on pause, a preset, image output, multi-import, audio, undo and agent permissions.
+
+### Finishing tools
+
+- Added a project brand kit with colour and font choices, image logo, signature, corner suggestion, editable overlay and two-second end card. The corner suggestion samples brightness and contrast on the current viewer image. The mark uses ordinary layer opacity. No automated object avoidance or scene tracking is implied. The four starter effect stacks can be adjusted and saved. The browser test applied Black & white and checked neutral output pixels.
+- Desktop Jobs now scans completed MP4s for duration, dimensions, frame count, visual cuts, alignment with the base track and beat grid, near-black frames, sustained repeats, missing source paths, estimated title margins, integrated loudness and sample peaks. Select a flag to jump to that frame. The MCP export check includes the report.
+- Tested on a generated desktop sequence with an orange logo, a signature and an animated end card. The 90-frame file had a three-second duration. The scan detected the change at frame 12. Clicking that issue moved the viewer to frame 12. The scan read −22.5 LUFS integrated and −17.6 dBFS peak, matching the FFmpeg summary.
+- The quality scan is advisory. It samples 48 × 27 RGB pixels per frame, reports up to 100 flags, estimates title widths and checks sample peaks across the whole file. It can flag artistic holds and intentional cuts. It does not measure true peak or locate clipped samples. Flags refer to the exported snapshot.
+- Re-ran the timing test after adding the scan. The four cut positions remained 1348, including a variable-timestamp source at 60 fps. SIGKILL and restart produced all 2232 frames in 37.200 seconds with zero sample offset for the test pulse.
+- The Windows installer was compiled with NSIS 3.11 on Linux and the packaged source was extracted and compared byte by byte. It is a per-user online development installer. Node 24 x64 with npm is required. It has no signature or bundled models. Actual installation, Windows driver compatibility and the GT 710 performance targets remain open.
+
+### Open work
+
+The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent and range video output, untouched audio passthrough, and broader parity between agents and the UI. The Vercel version is a local browser editing preview, with single-frame output and no durable project storage. Desktop provides saved projects and video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.

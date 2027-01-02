@@ -240,6 +240,7 @@ export async function checkOutput(file: string, expected: number) {
   if (!video) throw Error('Choose an exported video.')
   return {
     frames: Number(video.nb_frames),
+    seconds: Number(video.duration),
     expected,
     match: Number(video.nb_frames) === expected,
     rate: video.avg_frame_rate,

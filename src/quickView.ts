@@ -3,7 +3,7 @@ import { interpolate, local, sampleClip, value } from './motion'
 import { glyphs } from './glyphs'
 import { leave, videoAt } from './webMedia'
 
-const proxies = new WeakMap<HTMLVideoElement, OffscreenCanvas>()
+const proxies = new WeakMap<HTMLVideoElement, { frame: number; time: number; image: OffscreenCanvas }>()
 const labels = new WeakMap<Clip, { w: number; h: number; pixels: OffscreenCanvas }>()
 async function label(c: Clip, p: Project, f: number) {
   const t = c.title!,
@@ -73,24 +73,31 @@ export async function quickView(
   if (canvas.height !== h) canvas.height = h
   // Resize once before grading or compositing a repeated source.
   const staged = new Map<HTMLVideoElement, OffscreenCanvas>()
-  const sources = frames.map((src, i) => {
-    if (
-      !(src instanceof HTMLVideoElement) ||
-      !playing ||
-      !(clips[i].effects?.length || frames.indexOf(src) !== frames.lastIndexOf(src))
-    )
-      return src
+  const sources = frames.map((src) => {
+    if (!(src instanceof HTMLVideoElement) || !playing) return src
     const hit = staged.get(src)
     if (hit) return hit
     const scale = Math.min(1, w / src.videoWidth, h / src.videoHeight)
     const sw = Math.max(1, Math.round(scale * src.videoWidth)),
       sh = Math.max(1, Math.round(scale * src.videoHeight))
-    let reduced = proxies.get(src)
-    if (!reduced || reduced.width !== sw || reduced.height !== sh) {
-      reduced = new OffscreenCanvas(sw, sh)
-      proxies.set(src, reduced)
+    const last = proxies.get(src)
+    const count = src.getVideoPlaybackQuality?.().totalVideoFrames ?? 0
+    const reduced =
+      last && last.image.width === sw && last.image.height === sh
+        ? last.image
+        : new OffscreenCanvas(sw, sh)
+    // A 60 fps timeline can reuse the same 24/30 fps decoded image. Bound
+    // reuse by media time when the browser reports stale decoder counters.
+    if (
+      !count ||
+      !last ||
+      last.image !== reduced ||
+      last.frame !== count ||
+      Math.abs(last.time - src.currentTime) > 0.04
+    ) {
+      reduced.getContext('2d', { alpha: false })!.drawImage(src, 0, 0, sw, sh)
+      proxies.set(src, { frame: count, time: src.currentTime, image: reduced })
     }
-    reduced.getContext('2d', { alpha: false })!.drawImage(src, 0, 0, sw, sh)
     staged.set(src, reduced)
     return reduced
   })

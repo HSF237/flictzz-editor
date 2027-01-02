@@ -534,7 +534,12 @@ export function createTools(c: Context): Catalog {
       const job = exports.get(a.job_id)
       if (!job || c.jobs.get(a.job_id)?.status !== 'done')
         throw Error('Wait for an export created with export_start to finish.')
-      return { check: await c.work('check', await permitted(job.dest), job.count) }
+      const output = c.jobs.get(a.job_id)!
+      return {
+        check: await c.work('check', await permitted(job.dest), job.count),
+        report: output.report,
+        warning: output.scanError,
+      }
     },
   )
   const anim = (

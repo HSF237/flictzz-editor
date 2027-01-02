@@ -1,3 +1,4 @@
+import { inspectExport } from './quality'
 import { comparePicture, study } from './study'
 import { matte, track } from './vision'
 import { envelope } from './sound'
@@ -55,9 +56,18 @@ async function pump() {
       await optical(root, task.asset, progress, abort.signal)
     else if (task.kind === 'analysis') await analyze(root, job.id, task, progress, abort.signal)
     else await encode(root, job.id, task.snap, task.dest, task.overwrite, render, progress, abort.signal)
+    await rm(join(folder, job.id + '.json'), { force: true })
+    if (task.kind === 'export') {
+      try {
+        job.report = await inspectExport(task.dest, task.snap, abort.signal)
+      } catch (e) {
+        job.scanError = abort.signal.aborted
+          ? 'Check stopped. The export was saved.'
+          : 'Export saved. The check failed. ' + err(e)
+      }
+    }
     job.status = 'done'
     job.progress = 1
-    await rm(join(folder, job.id + '.json'), { force: true })
   } catch (e) {
     job.status = abort.signal.aborted ? 'canceled' : 'failed'
     job.error = err(e)

@@ -32,7 +32,11 @@ function decoder(c: Clip) {
   const key = clock(c)
   let d = open.get(key)
   if (!d) {
-    const entry: Decoder = { media: c.media, ready: load(files.get(c.media)!), lastSeek: -Infinity }
+    const entry: Decoder = {
+      media: c.media,
+      ready: Promise.resolve(take(c.media) ?? load(files.get(c.media)!)),
+      lastSeek: -Infinity,
+    }
     open.set(key, entry)
     entry.ready.then(
       (video) => {
@@ -90,12 +94,33 @@ function wait(v: HTMLVideoElement, event: string) {
     v.addEventListener('error', bad)
   })
 }
-async function load(file: File) {
+// Keep at most one freshly imported decoder warm for the first paint.
+let warm: { id: string; video: HTMLVideoElement; timer: ReturnType<typeof setTimeout> } | undefined
+function take(id: string) {
+  if (!warm || warm.id !== id) return
+  clearTimeout(warm.timer)
+  const v = warm.video
+  warm = undefined
+  return v
+}
+function prime(id: string, video: HTMLVideoElement) {
+  if (warm) close(take(warm.id)!)
+  warm = {
+    id,
+    video,
+    timer: setTimeout(() => {
+      if (warm?.id === id) close(take(id)!)
+    }, 8000),
+  }
+}
+async function load(file: File, onMetadata?: (seconds: number) => void) {
   const video = document.createElement('video')
   video.preload = 'auto'
   video.muted = true
   video.playsInline = true
   const loaded = wait(video, 'loadeddata')
+  if (onMetadata)
+    video.addEventListener('loadedmetadata', () => onMetadata(video.duration), { once: true })
   video.src = URL.createObjectURL(file)
   try {
     await loaded
@@ -108,6 +133,17 @@ async function load(file: File) {
 let reserved = 0
 const available = () =>
   384 * 1024 ** 2 - reserved - [...pcm.values()].reduce((n, x) => n + x.byteLength, 0)
+// Reuse the module worker across the batch, then release idle browser resources.
+const idleWorkers = new Map<Worker, ReturnType<typeof setTimeout>>()
+function waveWorker() {
+  const idle = idleWorkers.keys().next().value
+  if (idle) {
+    clearTimeout(idleWorkers.get(idle))
+    idleWorkers.delete(idle)
+    return idle
+  }
+  return new Worker(new URL('./wave.worker.ts', import.meta.url), { type: 'module' })
+}
 async function analyse(audio: AudioBuffer, rate: Rate) {
   const l = new Float32Array(audio.length),
     r = new Float32Array(audio.length)
@@ -115,32 +151,65 @@ async function analyse(audio: AudioBuffer, rate: Rate) {
   audio.copyFromChannel(r, Math.min(1, audio.numberOfChannels - 1))
   // For very short cues worker startup costs more than the analysis.
   if (audio.length <= 144000) return peaks(l, r, rate)
-  const worker = new Worker(new URL('./wave.worker.ts', import.meta.url), { type: 'module' })
+  const worker = waveWorker()
+  let success = false
   try {
     return await new Promise<{ raw: Float32Array; analysis: NonNullable<State['audio'][string]> }>(
       (ok, fail) => {
-        worker.onmessage = (e) => ok(e.data)
+        worker.onmessage = (e) => {
+          success = true
+          ok(e.data)
+        }
         worker.onerror = (e) => fail(Error(e.message))
         worker.postMessage({ l, r, rate }, [l.buffer, r.buffer])
       },
     )
   } finally {
-    worker.terminate()
+    worker.onmessage = null
+    worker.onerror = null
+    if (success)
+      idleWorkers.set(
+        worker,
+        setTimeout(() => {
+          idleWorkers.delete(worker)
+          worker.terminate()
+        }, 12000),
+      )
+    else worker.terminate()
   }
 }
 export function discard(id: string) {
+  const video = take(id)
+  if (video) close(video)
   files.delete(id)
   pcm.delete(id)
   delete waveforms[id]
 }
-export async function ingest(file: File, rate: Rate, thumbs: Record<string, string>): Promise<Media> {
+let audioDecoder: OfflineAudioContext | undefined
+export async function ingest(
+  file: File,
+  rate: Rate,
+  thumbs: Record<string, string>,
+  first = false,
+): Promise<Media> {
   const id = crypto.randomUUID(),
     audio = file.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(file.name)
   let width = 0,
     height = 0,
     length = 0
+  let sound: Promise<AudioBuffer | undefined> | undefined
+  // Once duration is known, decode audio alongside the first image.
+  function audioFor(seconds: number) {
+    if (!sound && file.size < 256 * 1024 ** 2 && seconds * 48000 * 8 < available()) {
+      const decoder = (audioDecoder ??= new OfflineAudioContext(2, 1, 48000))
+      sound = file
+        .arrayBuffer()
+        .then((bytes) => decoder.decodeAudioData(bytes))
+        .catch(() => undefined)
+    }
+  }
   if (!audio) {
-    const v = await load(file)
+    const v = await load(file, audioFor)
     try {
       width = v.videoWidth
       height = v.videoHeight
@@ -151,19 +220,13 @@ export async function ingest(file: File, rate: Rate, thumbs: Record<string, stri
       thumb.width = 280
       thumb.height = Math.round((280 * height) / width)
       thumb.getContext('2d')!.drawImage(v, 0, 0, thumb.width, thumb.height)
-      thumbs[id] = thumb.toDataURL('image/jpeg', 0.82)
+      thumbs[id] = thumb.toDataURL('image/jpeg', 0.78)
+      if (first) prime(id, v)
     } finally {
-      close(v)
+      if (warm?.video !== v) close(v)
     }
-  }
-  let decoded: AudioBuffer | undefined
-  // Limit encoded and decoded working sets. Large video remains seekable without decoding a soundtrack.
-  const budget = available()
-  if (file.size < 256 * 1024 ** 2 && length * 48000 * 8 < budget) {
-    try {
-      decoded = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer())
-    } catch {}
-  }
+  } else audioFor(0)
+  const decoded = await sound
   if (decoded && decoded.length * 8 <= available()) {
     length = length || decoded.duration
     reserved += decoded.length * 8

@@ -12,19 +12,20 @@ const choices: [string, string, Title['animation'], string, string, number, numb
   ['Rush', 'Barlow Condensed', 'Slide down', '#ffffff', '#242934', 4, -0.18],
 ]
 let registered = false
+export function registerFonts() {
+  if (registered) return
+  registered = true
+  for (const [font, data] of Object.entries(collection)) {
+    const face = new FontFace(
+      font,
+      Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)),
+    )
+    document.fonts.add(face)
+    void face.load()
+  }
+}
 export function TypeStyles({ change }: { change: (x: Partial<Title>) => void }) {
-  useEffect(() => {
-    if (registered) return
-    registered = true
-    for (const [font, data] of Object.entries(collection)) {
-      const face = new FontFace(
-        font,
-        Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)),
-      )
-      document.fonts.add(face)
-      void face.load()
-    }
-  }, [])
+  useEffect(registerFonts, [])
   return (
     <details className="tools">
       <summary>Type styles</summary>

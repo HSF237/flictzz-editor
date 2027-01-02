@@ -20,6 +20,8 @@ export type Picture = {
   layers: Layer[]
 }
 export type Job = {
+  report?: import('./quality').Report
+  scanError?: string
   id: string
   name: string
   progress: number

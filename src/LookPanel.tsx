@@ -7,6 +7,24 @@ import { insert, local, interpolate, snapFrame } from './motion'
 import type { Clip, Command } from './model'
 import type { State, Request } from './shared'
 import { Field } from './field'
+const looks: Record<string, NonNullable<Clip['effects']>> = {
+  'Punchy colour': [
+    { type: 'Exposure', amount: 0.54 },
+    { type: 'Saturation', amount: 0.69 },
+  ],
+  'Black & white': [
+    { type: 'Saturation', amount: 0 },
+    { type: 'Curves', amount: 0.45 },
+  ],
+  'Warm film': [
+    { type: 'Tint', amount: 0.13, colour: '#ff9e36' },
+    { type: 'Film grain', amount: 0.1 },
+  ],
+  'VHS tape': [
+    { type: 'VHS', amount: 0.22 },
+    { type: 'Colour fringe', amount: 0.11 },
+  ],
+}
 export type Panel = {
   s: State
   c: Clip
@@ -173,6 +191,18 @@ export function LookPanel({ s, c, f, patch, edit, call, warn, select, snap }: Pa
       {(t || media.kind !== 'audio') && (
         <details className="tools">
           <summary>Effects &amp; colour</summary>
+          <div className="toolrow">
+            {Object.entries(looks).map(([name, items]) => (
+              <button
+                title="Append preset to effect stack"
+                key={name}
+                disabled={fx.length + items.length > 32}
+                onClick={() => patch({ effects: [...fx, ...items] })}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
           <div className="toolrow">
             <select
               aria-label="Effect"

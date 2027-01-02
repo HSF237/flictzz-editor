@@ -14,6 +14,8 @@ const report =
 
 The table covers runtime, development, test and optional platform dependencies in the lockfile. IDs are from package metadata except where indicated. Rebuild with \`node licenses.mjs\` after changing the lockfile.
 
+The optional per-user setup program is built with NSIS 3.11 from Debian. It uses the zlib compressor. The NSIS distribution includes components under several licenses. The Windows setup contains the project source and lockfile. The user's machine installs npm dependencies. See NSIS-NOTICES.txt for the build tool's copyright notices.
+
 Electron contains Chromium, Node and third-party components. Retain the Electron distribution's LICENSE and LICENSES.chromium.html. Lucide includes icons derived from Feather under MIT alongside its ISC terms. See the package LICENSE.
 
 FFmpeg and ffprobe run as separate programs. The installed Linux FFmpeg binary carries a GPLv3 notice. The Windows helper package for ffprobe declares GPL-3.0. The actual Windows binaries, build flags, notices, corresponding sources and redistribution requirements must be checked before publishing an installer. This source archive contains no binary distributions.

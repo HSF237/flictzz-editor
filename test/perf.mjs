@@ -17,22 +17,26 @@ try {
   w.on('console', (e) => {
     if (e.type() === 'error') console.log(e.text().slice(0, 180))
   })
+  await w.evaluate(() => localStorage.removeItem('flictzz-preview'))
   await w.reload()
   await w.waitForSelector('canvas[data-frame="0"]', { timeout: 25000 })
   const { gen } = await import('./desktop.mjs')
   const path = process.cwd() + '/work/'
-  const files = [path + 'One.mp4', path + 'Two.mp4', path + 'Three.mp4']
+  const batch = !!process.env.BATCH
+  const files = batch
+    ? Array.from({ length: 12 }, (_, i) => path + 'Batch' + i + '.mp4')
+    : [path + 'One.mp4', path + 'Two.mp4', path + 'Three.mp4']
   gen(
     '-f',
     'lavfi',
     '-i',
-    'testsrc2=size=1920x1080:duration=2:rate=30',
+    batch ? 'testsrc2=size=1280x720:duration=5:rate=30' : 'testsrc2=size=1920x1080:duration=2:rate=30',
     '-f',
     'lavfi',
     '-i',
     'anullsrc=r=48000:cl=mono',
     '-t',
-    '2',
+    batch ? '5' : '2',
     '-preset',
     'ultrafast',
     '-threads',
@@ -50,8 +54,20 @@ try {
   const fc = await picker
   const t = Date.now()
   await fc.setFiles(files)
-  await w.waitForFunction(() => document.querySelectorAll('.asset').length === 3)
+  await w.waitForFunction((n) => document.querySelectorAll('.asset').length === n, files.length, {
+    timeout: 90000,
+  })
   console.log('Import ms', Date.now() - t)
+  if (batch) {
+    const state = await w.evaluate(() => window.studio.call({ type: 'state' }))
+    assert.deepEqual(
+      state.p.media.map((x) => x.name),
+      files.map((x) => x.slice(path.length)),
+    )
+    assert.ok(state.p.media.every((m) => m.audio && state.audio[m.id]?.wave.length > 250))
+    assert.equal(state.p.clips.at(-1).start, 3300)
+    console.log('12 ordered clips, audio and waveforms passed')
+  }
   if (process.env.FX) {
     await w.evaluate(async (heavy) => {
       const { p, revision } = await window.studio.call({ type: 'state' })
@@ -186,7 +202,7 @@ try {
       (((data.length - 1) * 1000) / (data.at(-1)[0] - data[0][0])).toFixed(1),
     )
   }
-  await sample()
+  if (!batch) await sample()
   assert.equal(await w.locator('[role=alert]').count(), 0)
 } finally {
   await b.close()

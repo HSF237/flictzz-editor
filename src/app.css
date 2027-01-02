@@ -879,3 +879,45 @@ footer svg.lucide {
   transform: translateX(-6px);
   clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
 }
+.brandcard {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  min-height: 82px;
+  background: #101114;
+  border-left: 3px solid;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.brandcard b {
+  font-size: 22px;
+  line-height: 1.15;
+}
+.brandcard small {
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+.kit input[type='color'] {
+  width: 32px;
+  flex: none;
+}
+.quality {
+  margin: 10px 0;
+  max-height: 250px;
+  overflow-y: auto;
+}
+.quality summary {
+  color: #ff937d;
+  cursor: pointer;
+}
+.quality button {
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 7px;
+  margin: 2px 0;
+  background: #23252a;
+}
