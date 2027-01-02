@@ -6,6 +6,7 @@ for (const [key, p] of Object.entries(lock.packages))
     const name = key.split('node_modules/').pop()
     let license = p.license
     if (name === 'parse-cache-control') license = 'BSD-3-Clause (checked package LICENSE)'
+    if (name === '@jitsi/rnnoise-wasm') license = 'Apache-2.0 (wrapper), BSD-3-Clause (RNNoise)'
     if (!license) throw Error('Check ' + name)
     deps.set(name + '@' + p.version, license)
   }

@@ -14,7 +14,12 @@ export type MovieBridge = {
 export const audioRate = 192000
 export const limit = 256 * 1024 ** 2
 export function hasSound(p: Project, from: number, to: number) {
-  const muted = new Set(p.tracks.filter((t) => t.muted).map((t) => t.id))
+  const solo = p.tracks.some((t) => t.mix?.solo)
+  const muted = new Set(
+    p.tracks
+      .filter((t) => t.muted || t.mix?.silent || t.mix?.gain === 0 || (solo && !t.mix?.solo))
+      .map((t) => t.id),
+  )
   const sources = new Set(p.media.filter((m) => m.audio).map((m) => m.id))
   return p.clips.some(
     (c) =>

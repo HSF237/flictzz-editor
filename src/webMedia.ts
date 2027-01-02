@@ -404,13 +404,23 @@ export async function sound(p: Project, start: number, count: number) {
       !p.tracks.some((t) => t.id === c.track && t.muted),
   )
   if (
+    !p.tracks.some((t) => t.mix) &&
     !p.clips.some((c) => c.sound?.duck) &&
     tracks.every(
       (c) =>
         !c.sound &&
-        !['volume', 'source', 'limit', 'bass', 'mid', 'treble', 'compress', 'reverb'].some(
-          (k) => c.keys?.[k as keyof typeof c.keys]?.length,
-        ),
+        ![
+          'volume',
+          'pan',
+          'pitch',
+          'source',
+          'limit',
+          'bass',
+          'mid',
+          'treble',
+          'compress',
+          'reverb',
+        ].some((k) => c.keys?.[k as keyof typeof c.keys]?.length),
     )
   ) {
     const from = samples(p.rate, start),

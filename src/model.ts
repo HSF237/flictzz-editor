@@ -27,7 +27,21 @@ export const media = z.strictObject({
   audio: z.boolean(),
   kind: z.enum(['video', 'image', 'audio']),
 })
-export const track = z.strictObject({ id, name, locked: z.boolean(), muted: z.boolean() })
+export const track = z.strictObject({
+  id,
+  name,
+  locked: z.boolean(),
+  muted: z.boolean(),
+  mix: z
+    .strictObject({
+      gain: z.number().min(0).max(3),
+      pan: z.number().min(-1).max(1),
+      solo: z.boolean(),
+      silent: z.boolean(),
+      send: z.number().min(0).max(1),
+    })
+    .optional(),
+})
 export const props = z.strictObject({
   ...motionProps,
   ...lookProps,
@@ -207,7 +221,13 @@ function apply(p: Project, a: Command) {
       const t = p.tracks.find((t) => t.id === a.value.id)
       if (!t) p.tracks.push(a.value)
       else {
-        if (t.locked && (t.name !== a.value.name || t.muted !== a.value.muted)) unlocked(p, t.id)
+        if (
+          t.locked &&
+          (t.name !== a.value.name ||
+            t.muted !== a.value.muted ||
+            JSON.stringify(t.mix) !== JSON.stringify(a.value.mix))
+        )
+          unlocked(p, t.id)
         Object.assign(t, a.value)
       }
       return

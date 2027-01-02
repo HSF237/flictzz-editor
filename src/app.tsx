@@ -1,3 +1,6 @@
+import './studio.css'
+import { AudioStudio } from './AudioStudio'
+import { Headphones } from 'lucide-react'
 import { MovieDialog } from './MovieDialog'
 import { ProjectsPanel } from './ProjectsPanel'
 import { BrandPanel } from './BrandPanel'
@@ -262,7 +265,12 @@ function App({ initial }: { initial: State }) {
     if (playing) seek(player.current!.frame)
     setModal('Export video')
   }
+  function studio() {
+    if (playing) seek(player.current!.frame)
+    setModal('Sound studio')
+  }
   const commands: [string, string, () => void][] = [
+    ['Sound studio', 'Shift+A', studio],
     ['New project', 'Ctrl+N', () => call({ type: 'new' })],
     ['Open project', 'Ctrl+O', review ? projects : () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
@@ -320,7 +328,7 @@ function App({ initial }: { initial: State }) {
       if (['Background jobs'].includes(commands[i][0])) commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (modal === 'Export video') return
+      if (modal === 'Export video' || modal === 'Sound studio') return
       if (e.key === 'Escape') {
         setModal('')
         setError('')
@@ -477,6 +485,10 @@ function App({ initial }: { initial: State }) {
             Desktop source ↗
           </a>
         )}
+        <Btn label="Sound studio" on={studio} disabled={busy}>
+          <Headphones />
+          Sound
+        </Btn>
         <Btn label="History" on={() => setModal('History')}>
           <History />
         </Btn>
@@ -1009,7 +1021,17 @@ function App({ initial }: { initial: State }) {
       {review && modal === 'Export video' && (
         <MovieDialog s={s} playhead={f} close={() => setModal('')} />
       )}
-      {modal && modal !== 'Export video' && (
+      {modal === 'Sound studio' && (
+        <AudioStudio
+          s={s}
+          id={single?.id}
+          at={f}
+          edit={edit}
+          select={select}
+          close={() => setModal('')}
+        />
+      )}
+      {modal && modal !== 'Sound studio' && modal !== 'Export video' && (
         <div
           className="overlay"
           onMouseDown={(e) => {

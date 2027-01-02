@@ -96,6 +96,10 @@ export type Request =
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
+  audioLab?: {
+    read(revision: number, id: string): Promise<Float32Array>
+    insert(revision: number, file: File, start: number, mute?: string): Promise<string>
+  }
   movie?: import('./moviePlan').MovieBridge
   projects?: import('./webProjects').Projects
   direct?: (

@@ -81,6 +81,7 @@ export async function mixBlocks(
   const out = new Float32Array((last - first) * 2)
   const base = Math.max(0, start - Math.ceil(hz * 0.35)),
     origin = samples(rate, base)
+  const solo = p.tracks.some((t) => t.mix?.solo)
   const buses = new Map<string, Float32Array>()
   for (const c of p.clips) {
     const a = assets[c.media]
@@ -89,9 +90,13 @@ export async function mixBlocks(
       !a?.info.audio ||
       c.start >= start + count ||
       end(c) <= base ||
-      p.tracks.some((t) => t.muted && t.id === c.track)
+      p.tracks.some(
+        (t) =>
+          t.id === c.track && (t.muted || t.mix?.silent || (solo && !t.mix?.solo) || t.mix?.gain === 0),
+      )
     )
       continue
+    const mix = p.tracks.find((t) => t.id === c.track)?.mix
     const sound = c.sound ?? {},
       buffer = new Float32Array((last - origin) * 2),
       cache = new Map<number, Float32Array>()
@@ -122,7 +127,9 @@ export async function mixBlocks(
       const [bass, mid, treble] = (['bass', 'mid', 'treble'] as const).map(
         (k) => 10 ** (clamp(value(c, k, f), -24, 24) / 20),
       )
-      const reverb = clamp(value(c, 'reverb', f), 0, 1),
+      const pan = clamp(value(c, 'pan', f) + (mix?.pan ?? 0), -1, 1)
+      const pitch = 2 ** (clamp(value(c, 'pitch', f), -12, 12) / 12)
+      const reverb = clamp(value(c, 'reverb', f) + (mix?.send ?? 0), 0, 1),
         compress = clamp(value(c, 'compress', f), 0, 1),
         limit = clamp(value(c, 'limit', f), 0, 1)
       const begin = samples(rate, f),
@@ -140,8 +147,8 @@ export async function mixBlocks(
         for (let ch = 0; ch < 2; ch++) {
           const j = 2 * (absolute - origin) + ch
           let v = at(x, ch)
-          if (sound.preservePitch && Math.abs(speed) !== 1) {
-            const diff = Math.sign(speed) - speed
+          if (pitch !== 1 || (sound.preservePitch && Math.abs(speed) !== 1)) {
+            const diff = (sound.preservePitch ? Math.sign(speed) : speed) * pitch - speed
             v =
               at(x + phase * 960 * diff, ch) * (1 - phase) + at(x + (phase - 1) * 960 * diff, ch) * phase
           }
@@ -150,6 +157,8 @@ export async function mixBlocks(
           v =
             (low[ch] * bass + (high[ch] - low[ch]) * mid + (v - high[ch]) * treble) *
             fade *
+            (mix?.gain ?? 1) *
+            Math.sqrt(1 + Math.min(0, ch ? pan : -pan)) *
             (gain + ((g1 - gain) * i) / len)
           v +=
             reverb *

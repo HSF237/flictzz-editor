@@ -151,3 +151,13 @@ Reproduce with the review build served at 127.0.0.1 port 4677 and a graphical se
 ### Open work
 
 The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent output and desktop range export, untouched audio passthrough, and broader parity between agents and the UI. The Vercel editor has browser-local project storage, PNG downloads and movie export. Desktop supports portable project files and resumable video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.
+
+## Studio expansion · 2 January 2027
+
+### 1–20 · Sound
+
+- Sound (Shift+A) opens the track mixer with gain, pan, reverb send and audio-only solo/mute, plus waveform automation for gain, pan, pitch, reverb and EQ. These edits use project commands for preview and export.
+- The browser adds local processing, audition and WAV track creation. Voice processing uses RNNoise for speech, residual, denoising and dialogue leveling. Other tools include centre/side extraction, six voice colours, independent spectral pitch and envelope shifts, parametric EQ, three-band compression and spectrogram region removal.
+- Added a procedural impact designer, bass sweeps, stereo orbit, Doppler, reverse reverb, stutter, delay throws and grain freeze. The library has 16 original synthesized sounds. Motion Foley uses a low-resolution motion and cut scan to place generated sounds. One undo removes the new track and restores the original mix.
+- Limitations for 1, 12, 19 and 20. Speech extraction and mid/side separation are not full music stem separation. Spatialization uses stereo level, distance and timing cues. Foley is a movement heuristic with no semantic recognition. The library is synthetic. Clip processing is limited to 90 seconds per operation. The desktop UI exposes the mixer and automation only.
+- 11 unit tests passed. A generated tone shifted one octave, spectral attenuation was verified, every synth produced bounded samples and track solo/pan/mute were tested. The Chromium test ran speech inference, displayed the spectrum, drew automation, mixed and undid an effect, and generated a cut cue. This verifies execution, not subjective speech quality.

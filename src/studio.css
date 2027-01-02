@@ -1,0 +1,139 @@
+dialog.studioDialog {
+  padding: 0;
+  margin: auto;
+  width: min(760px, 92vw);
+  max-height: 85vh;
+  color: #fff;
+}
+.studioDialog::backdrop {
+  background: #08090acb;
+}
+.studioGrid {
+  display: grid;
+  grid-template-columns: 162px 1fr;
+  min-height: 365px;
+  overflow: hidden;
+}
+.studioGrid nav {
+  padding: 15px 10px;
+  background: #15171a;
+  overflow: auto;
+}
+.studioGrid nav button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px;
+  margin-bottom: 4px;
+}
+.studioBody {
+  padding: 20px;
+  overflow: auto;
+  min-width: 0;
+}
+.studioBody h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.studioBody p,
+.studioBody small {
+  color: #b2bac6;
+  font-size: 12px;
+}
+.studioBody fieldset,
+.mixerList fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.studioBody select,
+.studioBody input[type='search'] {
+  height: 34px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 5px 9px;
+  background: #101215;
+  border: 1px solid #373942;
+  border-radius: 5px;
+}
+.mixerList section {
+  border-top: 1px solid #393b41;
+  margin-top: 12px;
+  padding-bottom: 4px;
+}
+.studioSlider,
+.labRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+  font-size: 12px;
+}
+.studioSlider span {
+  min-width: 76px;
+  color: #c2c6cf;
+}
+.studioSlider output {
+  text-align: right;
+  width: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.studioSlider input[type='range'] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  accent-color: #ff7659;
+  padding: 0;
+}
+.labRow select {
+  width: auto;
+  flex: auto;
+  min-width: 0;
+  margin: 0;
+}
+.studioDialog button[aria-pressed='true'],
+.tools button[aria-pressed='true'] {
+  background: #462c27;
+  color: #ffa48a;
+}
+.studioDialog button:focus-visible,
+.studioDialog select:focus-visible {
+  outline: 1px solid coral;
+}
+.studioDialog audio {
+  width: 100%;
+  height: 42px;
+}
+.studioDialog input[type='checkbox'] {
+  width: auto;
+  accent-color: coral;
+}
+.automation,
+.spectrum,
+.spectrum canvas,
+.spectrum svg {
+  width: 100%;
+  height: 155px;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 5px;
+  background: #111418;
+}
+.spectrum {
+  position: relative;
+  margin-bottom: 12px;
+}
+.spectrum > * {
+  pointer-events: none;
+}
+.soundGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.soundGrid button {
+  background: #24282d;
+  border: 1px solid #363b40;
+  height: 38px;
+}

@@ -11,7 +11,7 @@ import { visible } from './sequence'
 import { quickView } from './quickView'
 import { discard, dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
 import { z } from 'zod'
-import { end, command, validate, type Project, type Command } from './model'
+import { uid, fps, end, command, validate, type Project, type Command } from './model'
 import { Editor, fresh, place, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
@@ -466,6 +466,65 @@ async function read(c: Clip) {
 let playing = false,
   draft = false
 const bridge: Bridge = {
+  audioLab: {
+    async read(rev, id) {
+      editor.guard(rev)
+      const p = editor.project,
+        c = p.clips.find((x) => x.id === id)!
+      if (c.length > fps(p.rate) * 90)
+        throw Error('Split the source into sections of 90 seconds or less to process audio.')
+      const data = await sound(
+        { ...p, clips: [c], tracks: p.tracks.map((t) => ({ ...t, muted: false, mix: undefined })) },
+        c.start,
+        c.length,
+      )
+      editor.guard(rev)
+      return data
+    },
+    async insert(rev, file, start, mute) {
+      available()
+      if (importing) throw Error('Wait for the current import.')
+      editor.guard(rev)
+      importing = true
+      let asset: Media | undefined
+      try {
+        asset = await ingest(file, editor.project.rate, thumbs)
+        editor.guard(rev)
+        const track = uid(),
+          c = place(asset, track, start)
+        const commands: Command[] = [
+          { op: 'import', value: asset },
+          {
+            op: 'track',
+            value: {
+              id: track,
+              name:
+                'Audio ' + (editor.project.tracks.filter((t) => t.name.startsWith('Audio')).length + 1),
+              locked: false,
+              muted: false,
+            },
+          },
+          { op: 'add', value: c },
+        ]
+        if (mute) {
+          const old = editor.project.clips.find((x) => x.id === mute)!
+          commands.push({
+            op: 'update',
+            id: mute,
+            value: { volume: 0, keys: { ...old.keys, volume: [] } },
+          })
+        }
+        editor.edit(commands, rev)
+        changed()
+        return c.id
+      } catch (e) {
+        if (asset) discard(asset.id)
+        throw e
+      } finally {
+        importing = false
+      }
+    },
+  },
   movie: {
     supported: async (r) => (await import('./movie')).supported(editor.project, r),
     async render(rev, r, signal, progress) {

@@ -86,7 +86,10 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | @fugood/node-whisper-win32-x64@1.2.0-rc.4 | MIT |
 | @fugood/whisper.node@1.2.0-rc.4 | MIT |
 | @hono/node-server@2.2.0 | MIT |
+| @jitsi/rnnoise-wasm@0.2.1 | Apache-2.0 (wrapper), BSD-3-Clause (RNNoise) |
 | @mediabunny/aac-encoder@1.66.8 | MPL-2.0 |
+| @mediapipe/selfie_segmentation@0.1.1675465747 | Apache-2.0 |
+| @mediapipe/tasks-vision@1.5.0 | Apache-2.0 |
 | @modelcontextprotocol/sdk@1.32.3 | MIT |
 | @rollup/rollup-android-arm-eabi@4.71.1 | MIT |
 | @rollup/rollup-android-arm64@4.71.1 | MIT |
@@ -190,6 +193,7 @@ The 14 self-hosted Fontsource faces are distributed under OFL 1.1 or Apache 2.0.
 | fd-slicer@1.1.0 | MIT |
 | fdir@6.5.0 | MIT |
 | ffmpeg-static@5.3.0 | GPL-3.0-or-later |
+| fft.js@4.0.4 | MIT |
 | finalhandler@2.1.1 | MIT |
 | forwarded@0.2.0 | MIT |
 | fresh@2.0.0 | MIT |

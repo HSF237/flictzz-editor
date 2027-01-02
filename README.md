@@ -69,3 +69,7 @@ Open **Jobs** with Ctrl+J after a desktop export and expand **Quality check**. S
 ### Windows setup
 
 See [QUICKSTART.md](QUICKSTART.md) for the one-page guide. Build the per-user development installer from the repository root using NSIS 3.11. Create a release directory, then run `makensis setup.nsi`. It packages source and the dependency lock. On the PC it installs the locked packages and creates a Start menu shortcut after building successfully. It does not bundle model weights. To remove the install, close the editor and remove its shortcut and installation folder after checking for your own files. The separate project files and recovery data remain.
+
+## Sound studio
+
+Choose **Sound** or press **Shift+A**. Mixer changes affect playback and export. Automation replaces the selected parameter curve with your stroke. In the browser, select a source in Voice & EQ, audition an effect and add it to a new track. The original clip stays on the timeline with its gain set to zero unless you choose to keep it audible. Library and Sound design insert generated sounds at the playhead. Foley estimates cues from motion and cuts. Use clips of 90 seconds or less for processing.
