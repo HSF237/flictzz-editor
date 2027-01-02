@@ -128,6 +128,12 @@ Reproduce with the review build served at 127.0.0.1 port 4677 and a graphical se
 - Re-ran the timing test after adding the scan. The four cut positions remained 1348, including a variable-timestamp source at 60 fps. SIGKILL and restart produced all 2232 frames in 37.200 seconds with zero sample offset for the test pulse.
 - The Windows installer was compiled with NSIS 3.11 on Linux and the packaged source was extracted and compared byte by byte. It is a per-user online development installer. Node 24 x64 with npm is required. It has no signature or bundled models. Actual installation, Windows driver compatibility and the GT 710 performance targets remain open.
 
+### Browser project recovery
+
+- Added local autosave, a searchable Projects panel, copy, delete and same-tab recovery. IndexedDB stores the cut and source records together, reuses stored media across copies, and rejects stale writes. Save errors stay visible. Reopening resets undo and requires a new agent pairing.
+- Passed type checking, the browser build and the existing review suite. In test/projects.mjs, removed the original fixtures after importing, then recovered the split timeline, decoded video and image pixels, and mixed four seconds of audio after reload. A copy survived deletion of its original and a browser restart. A stale second tab preserved its edit as a separate copy.
+- The browser can evict local data. Projects do not sync across devices and custom fonts still require local availability.
+
 ### Open work
 
-The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent and range video output, untouched audio passthrough, and broader parity between agents and the UI. The Vercel version is a local browser editing preview, with single-frame output and no durable project storage. Desktop provides saved projects and video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.
+The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent and range video output, untouched audio passthrough, and broader parity between agents and the UI. The Vercel version is a local browser editing preview, with single-frame output and browser-local project storage. Desktop provides saved projects and video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.

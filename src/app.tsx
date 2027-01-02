@@ -1,3 +1,4 @@
+import { ProjectsPanel } from './ProjectsPanel'
 import { BrandPanel } from './BrandPanel'
 import { ReferencePanel } from './ReferencePanel'
 import { CutPanel } from './CutPanel'
@@ -110,7 +111,7 @@ const sizes = [
 const rateText = (r: Rate) => String(+fps(r).toFixed(3))
 function App({ initial }: { initial: State }) {
   const [s, setState] = useState(initial),
-    [ids, select] = useState<string[]>(review ? [initial.p.clips[0].id] : []),
+    [ids, select] = useState<string[]>(review && initial.p.clips.length ? [initial.p.clips[0].id] : []),
     [f, setF] = useState(0),
     [playing, setPlaying] = useState(false)
   const [mode, setMode] = useState<Mode | 'draft'>(() =>
@@ -251,11 +252,15 @@ function App({ initial }: { initial: State }) {
     const n = p.tracks.filter((t) => !t.name.startsWith('Audio')).length + 1
     edit({ op: 'track', value: { id: uid(), name: 'Video ' + n, muted: false, locked: false } })
   }
+  const projects = () => {
+    if (playing) seek(player.current!.frame)
+    setModal('Projects')
+  }
   const commands: [string, string, () => void][] = [
     ['New project', 'Ctrl+N', () => call({ type: 'new' })],
-    ['Open project', 'Ctrl+O', () => call({ type: 'open' })],
+    ['Open project', 'Ctrl+O', review ? projects : () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
-    ['Save as', 'Ctrl+Shift+S', () => call({ type: 'saveAs' })],
+    ['Save as', 'Ctrl+Shift+S', review ? projects : () => call({ type: 'saveAs' })],
     ['Import media', 'Ctrl+I', () => call({ type: 'import' })],
     [review ? 'Save frame' : 'Export H.264', 'Ctrl+E', () => call({ type: 'export' })],
     ['Undo', 'Ctrl+Z', () => call({ type: 'undo', revision })],
@@ -299,8 +304,7 @@ function App({ initial }: { initial: State }) {
   ]
   if (review)
     for (let i = commands.length - 1; i >= 0; i--)
-      if (['Open project', 'Background jobs', 'Save project', 'Save as'].includes(commands[i][0]))
-        commands.splice(i, 1)
+      if (['Background jobs'].includes(commands[i][0])) commands.splice(i, 1)
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -398,7 +402,20 @@ function App({ initial }: { initial: State }) {
         <Btn label={'New project'} on={() => call({ type: 'new' })}>
           <FilePlus2 />
         </Btn>
-        {!review && (
+        {review ? (
+          <>
+            <Btn label="Projects" on={projects} disabled={busy}>
+              <FolderOpen /> Projects
+            </Btn>
+            <Btn
+              label="Save project"
+              on={() => call({ type: 'save' })}
+              disabled={s.local?.phase === 'saving' || busy}
+            >
+              <Save />
+            </Btn>
+          </>
+        ) : (
           <>
             <Btn label="Open project" on={() => call({ type: 'open' })}>
               <FolderOpen />
@@ -417,7 +434,7 @@ function App({ initial }: { initial: State }) {
         </Btn>
         <div className="title">
           {s.dirty && <b />}
-          {p.name}
+          <strong title={p.name}>{p.name}</strong>
           <span>{s.recovered ? 'Recovered' : s.file || 'Project'}</span>
         </div>
         <div className="grow" />
@@ -933,15 +950,23 @@ function App({ initial }: { initial: State }) {
                 : '¼ Proxy'}
         </button>
         <span>
-          {review
-            ? 'Local media · Reload clears this edit'
-            : s.recovered
-              ? 'Recovered session · Save to keep changes'
-              : s.dirty
-                ? 'Recovery copy saved'
-                : s.file
-                  ? 'Saved'
-                  : 'Ready'}
+          {review ? (
+            <button
+              className={'saveStatus ' + s.local?.phase}
+              onClick={projects}
+              title={s.local?.message}
+            >
+              {s.local?.phase === 'error' ? 'Not saved · ' + s.local?.message : s.local?.message}
+            </button>
+          ) : s.recovered ? (
+            'Recovered session · Save to keep changes'
+          ) : s.dirty ? (
+            'Recovery copy saved'
+          ) : s.file ? (
+            'Saved'
+          ) : (
+            'Ready'
+          )}
         </span>
         <div className="grow" />
         <span>Revision {revision}</span>
@@ -975,6 +1000,17 @@ function App({ initial }: { initial: State }) {
               </Btn>
             </div>
             <div className="content">
+              {modal === 'Projects' && review && (
+                <ProjectsPanel
+                  s={s}
+                  opened={() => {
+                    setModal('')
+                    setError('')
+                    select([])
+                    seek(0)
+                  }}
+                />
+              )}
               {modal === 'Commands' && (
                 <>
                   <input
@@ -1152,21 +1188,29 @@ function App({ initial }: { initial: State }) {
                       <span>{h.actor}</span>
                     </div>
                   ))}
-                  <h3>Autosaves</h3>
-                  {!s.versions.length && <p>Versions appear every 30 seconds while editing.</p>}
-                  {s.versions.map((v) => (
-                    <button
-                      key={v}
-                      className="item"
-                      onClick={() => {
-                        setModal('')
-                        void call({ type: 'restore', id: v })
-                      }}
-                    >
-                      {new Date(+v.split('-')[0]).toLocaleString()}
-                      <span>Restore</span>
+                  {review ? (
+                    <button className="outline" onClick={projects}>
+                      Open saved projects
                     </button>
-                  ))}
+                  ) : (
+                    <>
+                      <h3>Autosaves</h3>
+                      {!s.versions.length && <p>Versions appear every 30 seconds while editing.</p>}
+                      {s.versions.map((v) => (
+                        <button
+                          key={v}
+                          className="item"
+                          onClick={() => {
+                            setModal('')
+                            void call({ type: 'restore', id: v })
+                          }}
+                        >
+                          {new Date(+v.split('-')[0]).toLocaleString()}
+                          <span>Restore</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </>
               )}
               {modal === 'System' && (
@@ -1192,8 +1236,9 @@ function App({ initial }: { initial: State }) {
               )}
               {modal === 'Browser preview' && (
                 <p>
-                  Import multiple videos, sound files and images. Browser codecs vary. Use desktop for
-                  video export and project files. Reloading clears this edit.
+                  Import videos, sound files and images. Projects autosave to this browser. Open Projects
+                  to switch edits or save a copy. Clearing site data removes local projects. Use desktop
+                  for saved project files and video export.
                 </p>
               )}
               {modal === 'Layout saved' && <p>Panel sizes will be restored at launch.</p>}

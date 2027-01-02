@@ -1,7 +1,16 @@
+import {
+  BrowserSaves,
+  lastProject,
+  listProjects,
+  readProject,
+  removeProject,
+  type ProjectRow,
+} from './webProjects'
+import { sourceFile, restoreMedia } from './webMedia'
 import { quickView, visible } from './quickView'
 import { discard, dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
 import { z } from 'zod'
-import { end, command, type Command } from './model'
+import { end, command, validate, type Project, type Command } from './model'
 import { Editor, fresh, layers, place, samples, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
@@ -224,7 +233,88 @@ p.grid = {
   drop: 120,
   hits: [120, 360],
 }
-const editor = new Editor(p)
+let editor = new Editor(p)
+const imageFiles = new Map<string, File>()
+const saves = new BrowserSaves(
+  (id) => {
+    const file = imageFiles.get(id) ?? sourceFile(id)
+    return file ? { file, thumb: thumbs[id], audio: waveforms[id] } : undefined
+  },
+  (project) => thumbs[project.media.find((m) => m.kind !== 'audio')?.id ?? ''],
+  () => refresh(state()),
+)
+let changing = false,
+  importing = false
+function changed() {
+  saves.schedule(editor.project)
+  refresh(state())
+}
+function switchEditor(project: Project, row?: ProjectRow) {
+  const next = new Editor(project)
+  next.revision = editor.revision + 1
+  editor = next
+  window.studio.agent?.stop()
+  saves.activate(row)
+  refresh(state())
+}
+async function imageCanvas(file: File) {
+  const bmp = await createImageBitmap(file)
+  try {
+    const canvas = document.createElement('canvas'),
+      s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
+    canvas.width = Math.max(1, bmp.width * s)
+    canvas.height = Math.max(1, bmp.height * s)
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    return canvas
+  } finally {
+    bmp.close()
+  }
+}
+async function changeProject(id?: string) {
+  if (changing || importing) throw Error('Please wait for the current import or project to finish.')
+  changing = true
+  try {
+    await saves.flush()
+    const record = id ? await readProject(id) : undefined
+    const project = record?.p ?? fresh('New edit')
+    const stills = new Map<string, HTMLCanvasElement>()
+    for (const m of project.media) {
+      if (m.id.startsWith('demo')) continue
+      const entry = record?.sources.get(m.id)
+      if (!entry) throw Error('Missing local copy of ' + m.name)
+      if (m.kind === 'image') stills.set(m.id, await imageCanvas(entry.file))
+    }
+    for (const key of Object.keys(thumbs)) if (!key.startsWith('demo')) delete thumbs[key]
+    for (const key of images.keys()) if (!key.startsWith('demo')) images.delete(key)
+    imageFiles.clear()
+    for (const [id, entry] of record?.sources ?? []) {
+      if (entry.thumb) thumbs[id] = entry.thumb
+      if (stills.has(id)) {
+        images.set(id, stills.get(id)!)
+        imageFiles.set(id, entry.file)
+      }
+    }
+    restoreMedia(record?.sources ?? new Map())
+    switchEditor(project, record?.row)
+  } finally {
+    changing = false
+  }
+}
+async function copyProject(name: string) {
+  if (changing || importing) throw Error('Wait for the current operation to finish.')
+  changing = true
+  try {
+    const project = validate({ ...editor.project, name: name.trim() })
+    const row = await saves.copy(project)
+    switchEditor(project, row)
+  } finally {
+    changing = false
+  }
+}
+function available() {
+  if (changing) throw Error('Opening a project. Try again when it is ready.')
+}
+
 let refresh: (s: State) => void = () => {}
 const state = (): State => ({
   p: editor.project,
@@ -234,8 +324,9 @@ const state = (): State => ({
   sessionUndo: false,
   history: editor.log,
   jobs: [],
-  file: 'Browser preview',
-  dirty: !!editor.revision,
+  local: saves.status,
+  file: 'Browser',
+  dirty: saves.status.phase === 'saving' || saves.status.phase === 'error',
   recovered: false,
   missing: [],
   ready: [...images.keys(), ...dynamicIds()],
@@ -251,6 +342,16 @@ const save = (url: string, name: string) => {
 }
 let progress = (done: number, total: number) => {}
 async function imported(dropped?: File[]) {
+  available()
+  if (importing) throw Error('An import is already running.')
+  importing = true
+  try {
+    await importBatch(dropped)
+  } finally {
+    importing = false
+  }
+}
+async function importBatch(dropped?: File[]) {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
@@ -278,17 +379,8 @@ async function imported(dropped?: File[]) {
         if (!file.type.startsWith('image/'))
           ordered[slot] = await ingest(file, old.rate, thumbs, slot === 0)
         else {
-          const bmp = await createImageBitmap(file)
-          try {
-            const canvas = document.createElement('canvas'),
-              s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
-            canvas.width = Math.max(1, bmp.width * s)
-            canvas.height = Math.max(1, bmp.height * s)
-            canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-            ordered[slot] = register(canvas, file.name)
-          } finally {
-            bmp.close()
-          }
+          ordered[slot] = register(await imageCanvas(file), file.name)
+          imageFiles.set(ordered[slot].id, file)
         }
       } catch {
         bad.push(file.name)
@@ -315,6 +407,7 @@ async function imported(dropped?: File[]) {
     for (const m of items) {
       discard(m.id)
       images.delete(m.id)
+      imageFiles.delete(m.id)
       delete thumbs[m.id]
     }
     throw error
@@ -341,7 +434,7 @@ async function imported(dropped?: File[]) {
   const draft = new Editor(base)
   for (let i = 0; i < commands.length; i += 500) draft.edit(commands.slice(i, i + 500))
   editor.restore(draft.project, 'You', '', 'Import ' + items.length + ' files')
-  refresh(state())
+  changed()
   if (bad.length)
     throw Error(
       'Imported ' + items.length + ' files. This browser could not load ' + bad.slice(0, 4).join(', '),
@@ -369,6 +462,15 @@ async function read(c: Clip) {
 let playing = false,
   draft = false
 const bridge: Bridge = {
+  projects: {
+    list: listProjects,
+    open: changeProject,
+    copy: copyProject,
+    async remove(row) {
+      if (row.id === saves.status.id) throw Error('Open a different project before removing this one.')
+      await removeProject(row)
+    },
+  },
   playback(on, simple) {
     draft = on && !!simple
     playing = on
@@ -395,16 +497,23 @@ const bridge: Bridge = {
     return state()
   },
   async call(r) {
+    if (r.type !== 'state') available()
     switch (r.type) {
       case 'edit':
         editor.edit(r.commands, r.revision)
+        changed()
         break
       case 'undo':
       case 'redo':
         editor.travel(r.type, r.revision, 'You', '', false, false)
+        changed()
         break
       case 'new':
-        editor.restore(fresh('New edit'), 'You', '', 'New project')
+        await changeProject()
+        break
+      case 'save':
+        changed()
+        await saves.flush()
         break
       case 'import':
         await imported()
@@ -522,8 +631,9 @@ bridge.pair = async (raw, failed) => {
               JSON.stringify(data.commands).includes('"fontData"')
             )
               throw Error('Use existing assets and editable tracks. Import fonts manually.')
+            available()
             editor.edit(data.commands, data.revision, agent, r.session, data.dry_run)
-            if (!data.dry_run) refresh(state())
+            if (!data.dry_run) changed()
             reply = {
               id,
               result: {
@@ -547,3 +657,17 @@ bridge.pair = async (raw, failed) => {
     }
   })
 }
+
+const resumeId = lastProject()
+export const restored = resumeId
+  ? changeProject(resumeId).catch((error) => {
+      saves.activate()
+      saves.failure(error)
+    })
+  : Promise.resolve()
+window.addEventListener('beforeunload', (e) => {
+  if (saves.status.phase === 'saving' || (saves.status.phase === 'error' && saves.status.id)) {
+    e.preventDefault()
+    e.returnValue = true
+  }
+})

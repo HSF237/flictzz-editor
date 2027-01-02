@@ -14,6 +14,18 @@ type Decoder = {
 }
 const open = new Map<string, Decoder>()
 export const waveforms: State['audio'] = {}
+export const sourceFile = (id: string) => files.get(id)
+export function restoreMedia(sources: Map<string, import('./webProjects').LocalSource>) {
+  playback(false)
+  for (const { video } of open.values()) if (video) close(video)
+  open.clear()
+  for (const id of files.keys()) discard(id)
+  loading.clear()
+  for (const [id, entry] of sources) {
+    if (entry.audio) waveforms[id] = entry.audio
+    files.set(id, entry.file)
+  }
+}
 export const dynamicIds = () => [...files.keys()]
 let running = false
 function close(v: HTMLVideoElement) {
@@ -308,7 +320,52 @@ export async function shot(c: Clip, p: Project, f: number, ratio: number): Promi
   })
   return { clip: c, w, h, encoded: false, bytes: new Uint8Array(), bitmap }
 }
+// Restored projects keep their original blobs and waveform previews. Decode
+// only the soundtracks needed for the next scheduled block.
+const loading = new Map<string, Promise<void>>()
+async function ensureAudio(id: string, rate: Rate) {
+  if (pcm.has(id)) return
+  const file = files.get(id)
+  if (!file) return
+  let work = loading.get(id)
+  if (!work) {
+    work = (async () => {
+      const decoder = (audioDecoder ??= new OfflineAudioContext(2, 1, 48000))
+      const audio = await decoder.decodeAudioData(await file.arrayBuffer())
+      if (file !== files.get(id)) return
+      if (audio.length * 8 > available())
+        throw Error('Audio memory limit reached. Try a shorter project.')
+      reserved += audio.length * 8
+      try {
+        const { raw } = await analyse(audio, rate)
+        if (file === files.get(id)) pcm.set(id, raw)
+      } finally {
+        reserved -= audio.length * 8
+      }
+    })()
+    loading.set(id, work)
+  }
+  try {
+    await work
+  } finally {
+    if (loading.get(id) === work) loading.delete(id)
+  }
+}
 export async function sound(p: Project, start: number, count: number) {
+  const missing = new Set(
+    p.clips
+      .filter(
+        (c) =>
+          !c.title &&
+          c.start < start + count &&
+          end(c) > start - Math.ceil(fps(p.rate) * 0.35) &&
+          !pcm.has(c.media) &&
+          waveforms[c.media] &&
+          !p.tracks.some((t) => t.id === c.track && t.muted),
+      )
+      .map((c) => c.media),
+  )
+  for (const id of missing) await ensureAudio(id, p.rate)
   const tracks = p.clips.filter(
     (c) =>
       !c.title &&

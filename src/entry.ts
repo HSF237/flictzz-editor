@@ -1,5 +1,5 @@
 async function start() {
-  if (import.meta.env.MODE === 'review') await import('./web')
+  if (import.meta.env.MODE === 'review') await (await import('./web')).restored
   await import('./app')
 }
 void start().catch((e) => {

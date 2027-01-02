@@ -921,3 +921,116 @@ footer svg.lucide {
   margin: 2px 0;
   background: #23252a;
 }
+.title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.review .title {
+  max-width: calc(100% - 880px);
+}
+.review .title b {
+  flex: none;
+}
+.saveStatus {
+  font-size: 11px;
+  padding: 0;
+  max-width: 45vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saveStatus.error,
+.shelf [role='alert'] {
+  color: #ff947f;
+}
+.shelfInfo,
+.copyProject,
+.projectEntry,
+.currentProject,
+.askDelete {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.shelfInfo {
+  margin: 4px 0 8px;
+}
+.shelfInfo span {
+  margin-left: auto;
+  color: #9da3af;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.shelf p {
+  color: #b7bdc6;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.copyProject {
+  margin-bottom: 20px;
+}
+.copyProject input {
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+.copyProject button {
+  height: 32px;
+}
+.projectEntry {
+  border-top: 1px solid var(--stroke);
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+.projectOpen {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 7px 4px;
+}
+.projectOpen:disabled {
+  opacity: 1;
+}
+.projectOpen img,
+.projectOpen > svg {
+  width: 64px;
+  height: 40px;
+  background: #090a0b;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: none;
+}
+.projectOpen > svg {
+  padding: 11px;
+}
+.projectOpen span {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  min-width: 0;
+}
+.projectOpen strong,
+.projectOpen small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projectOpen small {
+  color: var(--muted);
+}
+.currentProject {
+  font-size: 12px;
+  color: #ff927d;
+  gap: 4px;
+}
+.askDelete {
+  width: 100%;
+  justify-content: flex-end;
+}
+.askDelete span {
+  margin-right: auto;
+}
+.askDelete button:last-child {
+  color: #ff947f;
+}

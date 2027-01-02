@@ -48,6 +48,7 @@ export type Task =
   | { kind: 'export'; snap: Snapshot; dest: string; overwrite: boolean }
 export type Caps = { cpu: string; ram: number; cuda: boolean; encoder: string }
 export type State = {
+  local?: import('./webProjects').LocalStatus
   reference?: import('./reference').Study
   p: Project
   revision: number
@@ -95,6 +96,7 @@ export type Request =
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
+  projects?: import('./webProjects').Projects
   direct?: (
     rev: number,
     f: number,

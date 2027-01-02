@@ -28,7 +28,7 @@ See PLAN.md, STATUS.md, DECISIONS.md and LICENSES.md for scope, measurements, tr
 
 ## Browser preview
 
-Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Select several videos, audio tracks and images together or drop them into the editor. Your first import replaces an untouched sample in one undoable step. Later groups append in selection order. Audio-only items go on their own track. Press Ctrl+Z to undo an entire batch. Download PNG frames with Save frame. Edits last until reload. Use desktop for project files, unsupported codecs, full agent access and video export.
+Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Select several videos, audio tracks and images together or drop them into the editor. Your first import replaces an untouched sample in one undoable step. Later groups append in selection order. Audio-only items go on their own track. Press Ctrl+Z to undo an entire batch. Download PNG frames with Save frame. The Projects panel lists local edits. Use desktop for project files, unsupported codecs, full agent access and video export.
 
 Browser playback uses native decoders. H.264/AAC MP4 and VP9 WebM are good starting formats. Sound extraction depends on browser support. Files above 256 MiB and tracks exceeding a 384 MiB decoded audio budget may play silently. Look for the No audio label. The desktop version uses FFmpeg. No media is uploaded.
 
@@ -52,7 +52,9 @@ Expand Reference study and load a finished edit. Select a shot to jump, copy tim
 
 The viewer shows canvas updates in the trailing second. For complex edits select **Draft · skip FX** in the quality menu. During playback it uses quarter size and bypasses the effect stack, grade and transition. Pausing restores the half-size view with effects. Select **Full still** to inspect the best available frame. The desktop exporter always uses the project resolution. Draft keeps titles, masks and timing changes.
 
-In the browser the first import replaces the untouched sample. A counter shows import progress. Codecs and the memory available to decode audio still matter. Keep the originals and finish important work in the desktop app. A page refresh clears web edits.
+In the browser the first import replaces the untouched sample. A counter shows import progress. Codecs and the memory available to decode audio still matter. Wait for the saved indicator before closing. Reloading the same tab restores the saved cut. In another session open Projects (Ctrl+O). Ctrl+S saves now. Ctrl+Shift+S makes an independent copy that shares imported media on disk. A conflict from another tab requires saving a copy to retain both cuts. Reopening starts a fresh undo history and disconnects a paired agent.
+
+Browser projects use IndexedDB in this browser profile on this site. Storage limits, browser cleanup, private browsing and clearing site data can remove them. Keep your original files. Check the save indicator for errors. Undo history and custom font files are not part of the project archive.
 
 ### Branding and verification
 
