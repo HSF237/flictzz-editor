@@ -1,3 +1,4 @@
+import { attachParents } from './rig'
 import {
   BrowserSaves,
   lastProject,
@@ -623,8 +624,12 @@ const bridge: Bridge = {
       height: Math.ceil(p.height / ratio),
       frame: f,
       ratio,
-      layers: await Promise.all(
-        clips.map((c) => (c.title || images.has(c.media) ? read(c) : shot(c, p, f, ratio))),
+      layers: attachParents(
+        await Promise.all(
+          clips.map((c) => (c.title || images.has(c.media) ? read(c) : shot(c, p, f, ratio))),
+        ),
+        p,
+        f,
       ),
     }
   },

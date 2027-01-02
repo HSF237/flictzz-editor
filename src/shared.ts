@@ -2,6 +2,8 @@ import type { Clip, Media, Project, Rate, Command } from './model'
 export type Asset = { info: Media; file: string; key: string; rate: Rate }
 export type Snapshot = { p: Project; assets: Record<string, Asset> }
 export type Layer = {
+  parent?: import('./rig').Parent
+  previousParent?: import('./rig').Parent
   bitmap?: ImageBitmap
   mask?: Uint8Array
   echo?: Uint8Array

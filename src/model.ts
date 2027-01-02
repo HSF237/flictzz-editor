@@ -1,3 +1,4 @@
+import { rigSchema } from './rig'
 import { slot } from './reference'
 import { cutoutProps } from './cutout'
 import { lookProps, saved } from './look'
@@ -44,6 +45,7 @@ export const track = z.strictObject({
 })
 export const props = z.strictObject({
   ...motionProps,
+  rig: rigSchema.optional(),
   ...lookProps,
   ...cutoutProps,
   start: frame,
@@ -170,6 +172,7 @@ export function validate(raw: unknown) {
     throw Error('Choose an image as your logo.')
   const ends = new Map<string, number>()
   for (const c of [...p.clips].sort((a, b) => a.start - b.start)) {
+    if (c.rig?.parent === c.id) throw Error('A layer cannot parent itself.')
     const m = find(p.media, c.media)
     find(p.tracks, c.track)
     if (c.keys?.source?.some((k) => !Number.isInteger(k.value) || k.value < 0 || k.value >= m.frames))
@@ -274,7 +277,7 @@ function apply(p: Project, a: Command) {
       if (n <= 0 || n >= c.length) throw Error('Move the playhead inside the clip.')
       p.clips.push({
         ...c,
-        ...(c.keys || c.effects || c.title ? { base: (c.base ?? 0) + n } : {}),
+        ...(c.rig || c.keys || c.effects || c.title ? { base: (c.base ?? 0) + n } : {}),
         id: a.right,
         start: a.at,
         length: c.length - n,

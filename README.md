@@ -73,3 +73,9 @@ See [QUICKSTART.md](QUICKSTART.md) for the one-page guide. Build the per-user de
 ## Sound studio
 
 Choose **Sound** or press **Shift+A**. Mixer changes affect playback and export. Automation replaces the selected parameter curve with your stroke. In the browser, select a source in Voice & EQ, audition an effect and add it to a new track. The original clip stays on the timeline with its gain set to zero unless you choose to keep it audible. Library and Sound design insert generated sounds at the playhead. Foley estimates cues from motion and cuts. Use clips of 90 seconds or less for processing.
+
+## Working in the viewer
+
+Select a visual clip and position the playhead inside it. Click **Wire** or expand **Wireframe & camera**. Drag corners to scale, side handles to stretch and the white handle to rotate. Choose Path and click at different frames to record movement. Edit Bézier handles in Motion & graph. Mesh and Puppet store deformation at the current frame. Hide guides to inspect the rendered picture.
+
+In **Zoom & transitions**, choose the start or end of a clip, adjust strength, duration, twist, distortion and motion blur, then save a named move. Under **Shake, particles & light**, try a recoil or a subtle handheld move. Expressions such as `18 * sin(t / 12)` add to the selected channel. The variable t counts local frames.

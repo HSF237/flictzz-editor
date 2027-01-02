@@ -1,3 +1,4 @@
+import { attachParents } from './rig'
 import {
   Output,
   Mp4OutputFormat,
@@ -163,7 +164,13 @@ export async function renderMovie(
             layers.push(result.value)
           }
         }
-        const bitmap = await renderMovieFrame({ width, height, ratio: r.ratio, frame: f, layers })
+        const bitmap = await renderMovieFrame({
+          width,
+          height,
+          ratio: r.ratio,
+          frame: f,
+          layers: attachParents(layers, p, f),
+        })
         context.transferFromImageBitmap(bitmap)
       } finally {
         for (const layer of layers) layer.bitmap?.close()

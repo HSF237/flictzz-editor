@@ -39,6 +39,7 @@ export async function quickView(
   if (
     clips.some(
       (c) =>
+        c.rig ||
         c.pin?.length ||
         c.green ||
         c.matte ||

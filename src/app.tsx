@@ -1,3 +1,5 @@
+import { Wire, type Mode as GuideMode } from './Wire'
+import { RigPanel } from './RigPanel'
 import './studio.css'
 import { AudioStudio } from './AudioStudio'
 import { Headphones } from 'lucide-react'
@@ -122,6 +124,7 @@ function App({ initial }: { initial: State }) {
       localStorage.getItem('flictzz-preview') === 'draft' ? 'draft' : 'half',
     ),
     [quality, setQuality] = useState<Mode>('half')
+  const [tool, setTool] = useState<GuideMode>('Off')
   const [zoom, setZoom] = useState(84),
     [snap, setSnap] = useState(true),
     [grid, setGrid] = useState(true)
@@ -610,6 +613,19 @@ function App({ initial }: { initial: State }) {
           <div className="bar">
             <Monitor />
             <strong>Viewer</strong>
+            {single && (single.title || source?.kind !== 'audio') && (
+              <Btn
+                label="Wireframe"
+                active={tool !== 'Off'}
+                on={() => {
+                  if (playing) seek(f)
+                  setTool(tool === 'Off' ? 'Transform' : 'Off')
+                }}
+              >
+                <Maximize />
+                {tool === 'Off' ? 'Wire' : tool}
+              </Btn>
+            )}
             {playing && (
               <span title="Canvas frames presented in the last second" className="fps">
                 {player.current?.presentations} fps
@@ -651,6 +667,15 @@ function App({ initial }: { initial: State }) {
                 width: 'min(100cqw, ' + (100 * p.width) / p.height + 'cqh)',
               }}
             />
+            {single &&
+              !blocked &&
+              !playing &&
+              tool !== 'Off' &&
+              (single.title || source?.kind !== 'audio') &&
+              f >= single.start &&
+              f < end(single) && (
+                <Wire key={single.id} p={p} c={single} f={f} mode={tool} patch={patch} />
+              )}
             {((!total && !s.reference?.shots.length) || blocked) && (
               <div className="placeholder">
                 <Clapperboard size={32} />
@@ -746,6 +771,9 @@ function App({ initial }: { initial: State }) {
                   <Film />
                   <strong>{single.title?.text ?? source.name}</strong>
                 </div>
+                <RigPanel
+                  {...{ s, c: single, f, seek, edit, patch, call, warn, snap, select, tool, setTool }}
+                />
                 <MotionPanel {...{ s, c: single, f, seek, edit, patch, call, warn, snap }} />
                 <LookPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />
                 <CutPanel {...{ s, c: single, f, patch, edit, call, warn, select, snap }} />

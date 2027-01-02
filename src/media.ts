@@ -1,3 +1,4 @@
+import { attachParents } from './rig'
 import { advancedMix } from './sound'
 import { value, clamp } from './motion'
 import { spawn, execFile } from 'node:child_process'
@@ -368,7 +369,7 @@ export class Pictures {
       frame: f,
       width: Math.ceil(p.width / scale),
       height: Math.ceil(p.height / scale),
-      layers: result,
+      layers: attachParents(result, p, f),
     }
   }
 }
@@ -456,6 +457,7 @@ export async function encode(
               picture.layers.every((l, k) => {
                 const old = previous!.layers[k]
                 return (
+                  !l.clip.rig &&
                   !l.clip.pin &&
                   !l.clip.masks &&
                   !l.clip.keys &&

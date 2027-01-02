@@ -1,3 +1,5 @@
+import { studioGL, studioUniforms } from './stageShader'
+import { pose, pinAt, zoomAt } from './rig'
 import { maskBitmap, warp } from './cutout'
 import { local } from './motion'
 import { filters, blendCode } from './filters'
@@ -26,7 +28,7 @@ function setup() {
     shader(
       gl.VERTEX_SHADER,
       `#version 300 es
-  uniform vec2 viewport, size, offset;uniform bool pinned;uniform mat3 corners;
+  uniform vec2 viewport, size, offset, pivot;uniform bool pinned;uniform mat3 corners;
   uniform float angle;
   uniform vec3 perspective;
   uniform vec2 tilt;
@@ -35,13 +37,13 @@ function setup() {
   out vec2 uv;
   void main(){
     uv=vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
-    vec2 pt=(uv-.5)*size;
+    vec2 pt=(uv-.5-pivot)*size;
     float c=cos(angle), s=sin(angle);
     float z=pt.y*sin(tilt.x);pt.y*=cos(tilt.x);
     float z2=z*cos(tilt.y)-pt.x*sin(tilt.y);pt.x=pt.x*cos(tilt.y)+z*sin(tilt.y);
     float depth=max(.06,1.+(z2+perspective.x-perspective.y)/perspective.z);
     delta=(mat2(c,-s,s,c)*movement.xy+movement.z*pt+movement.w*vec2(-pt.y,pt.x))/max(size,vec2(1.));
-    pt=mat2(c,s,-s,c)*pt+offset;
+    pt=mat2(c,s,-s,c)*pt+offset+pivot*size;
     gl_Position=vec4(pt*vec2(2.,-2.)/viewport,0.,depth);
     if(pinned){vec3 h=corners*vec3(uv,1.);gl_Position=vec4((2.*h.xy-h.zz)*vec2(1.,-1.),0.,h.z);}
   }`,
@@ -56,15 +58,18 @@ function setup() {
   uniform sampler2D source;
   ${blendCode}
   uniform float opacity, relight;uniform vec3 green;uniform sampler2D matte,manual;uniform bool cut,pen;
+  ${studioGL}
   in vec2 uv;
   in vec2 delta;
   out vec4 color;
   void main(){
-    vec4 tex=texture(source,uv);
+    vec2 pt=distort(uv);
+    vec4 tex=texture(source,pt);
     if(length(delta)>.00001){
-      for(int i=1;i<8;i++)tex+=texture(source,uv+delta*float(i)/7.);
+      for(int i=1;i<8;i++)tex+=texture(source,pt+delta*float(i)/7.);
       tex*=.125;
     }
+    tex=cleanup(pt,tex);
     if(green.x>=0.){float diff=tex.g-max(tex.r,tex.b);tex.a*=1.-smoothstep(green.x,green.x+max(.001,green.y),diff);tex.g-=max(0.,diff)*green.z;}
     if(cut)tex.a*=texture(matte,uv).r;
     if(pen){vec4 m=texture(manual,uv);tex.a=mix(tex.a*m.g*m.a,1.,m.r-m.g);}
@@ -138,11 +143,14 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
   gl.clearColor(0, 0, 0, 1)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.uniform2f(u.viewport, width, height)
-  for (const { clip: raw, w, h, bytes, bitmap, encoded, echo, mask } of layers) {
-    const clip = { ...sampleClip(raw, frame) },
-      prev = sampleClip(raw, Math.max(raw.start, frame - 1)),
-      b = value(raw, 'blur', frame)
+  for (const { clip: raw, w, h, bytes, bitmap, encoded, echo, mask, parent, previousParent } of layers) {
+    if (raw.rig?.controller) continue
+    const clip = pose(raw, frame, width * ratio, height * ratio, parent),
+      prev = pose(raw, Math.max(raw.start, frame - 1), width * ratio, height * ratio, previousParent),
+      zoom = zoomAt(raw, frame, width * ratio, height * ratio),
+      b = Math.max(zoom.blur, value(raw, 'blur', frame))
     const { at } = ctx
+    studioUniforms(gl, at, raw, frame, zoom.warp)
     const idx = Math.min(clip.pin?.length ?? 0, Math.max(1, local(raw, frame) + 1)) - 1
     const pin = clip.pin?.[idx],
       prevPin = clip.pin?.[Math.max(0, idx - 1)]
@@ -225,8 +233,9 @@ async function draw({ width, height, layers, ratio, frame = 0, comparison }: Pic
     gl.useProgram(ctx.program)
     gl.viewport(0, 0, width, height)
     const fit = Math.min(width / w, height / h) * clip.scale
-    gl.uniform2f(u.size, w * fit, h * fit)
-    gl.uniform2f(u.offset, (clip.x - get('cameraX')) / ratio, (clip.y - get('cameraY')) / ratio)
+    gl.uniform2f(u.size, w * fit * (clip.rig?.stretchX ?? 1), h * fit * (clip.rig?.stretchY ?? 1))
+    gl.uniform2f(at('pivot'), clip.rig?.anchorX ?? 0, clip.rig?.anchorY ?? 0)
+    gl.uniform2f(u.offset, clip.x / ratio, clip.y / ratio)
     gl.uniform1f(u.angle, (clip.rotation * Math.PI) / 180)
     gl.uniform1f(u.opacity, clip.opacity)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)

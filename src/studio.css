@@ -137,3 +137,48 @@ dialog.studioDialog {
   border: 1px solid #363b40;
   height: 38px;
 }
+.wireStage {
+  position: absolute;
+  touch-action: none;
+  overflow: visible;
+  max-width: 100%;
+  max-height: 100%;
+  cursor: crosshair;
+  z-index: 2;
+}
+.tools .rigGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 6px 0;
+}
+.tools .rigGrid button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.tools .labRow {
+  flex-wrap: wrap;
+}
+.tools .labRow select,
+.tools input[type='text'] {
+  max-width: 100%;
+  height: 28px;
+}
+.tools .studioSlider {
+  font-size: 11px;
+}
+.tools .studioSlider span {
+  min-width: 62px;
+}
+.tools .studioSlider output {
+  width: 34px;
+}
+.tools .rigGrid button:hover {
+  color: #fff;
+}
+@media (max-width: 1280px) {
+  .review header .sourceLink {
+    display: none;
+  }
+}
