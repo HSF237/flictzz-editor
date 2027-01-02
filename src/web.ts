@@ -7,11 +7,12 @@ import {
   type ProjectRow,
 } from './webProjects'
 import { sourceFile, restoreMedia } from './webMedia'
-import { quickView, visible } from './quickView'
+import { visible } from './sequence'
+import { quickView } from './quickView'
 import { discard, dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
 import { z } from 'zod'
 import { end, command, validate, type Project, type Command } from './model'
-import { Editor, fresh, layers, place, samples, type Media, type Clip } from './model'
+import { Editor, fresh, place, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
 

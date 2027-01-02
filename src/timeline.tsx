@@ -222,7 +222,7 @@ export function Timeline({ s, f, selected, select, seek, edit, zoom, snap, drop 
     const ro = new ResizeObserver(draw)
     ro.observe(canvas)
     return () => ro.disconnect()
-  }, [s, selected, scroll, y, zoom, ghost])
+  }, [p, s.thumbs, s.audio, selected, scroll, y, zoom, ghost])
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const { offsetX: x, offsetY: v } = e.nativeEvent,
       index = rowAt(v),

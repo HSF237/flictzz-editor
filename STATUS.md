@@ -134,6 +134,12 @@ Reproduce with the review build served at 127.0.0.1 port 4677 and a graphical se
 - Passed type checking, the browser build and the existing review suite. In test/projects.mjs, removed the original fixtures after importing, then recovered the split timeline, decoded video and image pixels, and mixed four seconds of audio after reload. A copy survived deletion of its original and a browser restart. A stale second tab preserved its edit as a separate copy.
 - The browser can evict local data. Projects do not sync across devices and custom fonts still require local availability.
 
+### Browser cut performance
+
+- Built a per-revision playback index with binary search on each visible track. The next three video starts within 0.55 seconds can warm in advance, including a seek to the in point of a trimmed clip. Repeated clips sharing a clock still use one decoder. Save notifications no longer repaint the timeline.
+- Seven unit tests passed. The new test compares indexed playback with a full scan across 505 frames with gaps, ties, muted tracks, stills and audio. In a synthetic 3,000-clip Node run, 2,400 layer and lookahead queries took 11 ms with the index and 3,994 ms with the previous scan. This isolates lookup cost.
+- Browser review and project restart tests passed. Three two-second 1080p30 test clips took 1.02 s to import. The software-rendered Chromium run presented 38.4 canvas updates/s on the 60 fps timeline with adaptive quarter resolution. Median render cost was 3.5 ms and the worst gap was 171 ms. This is a single Linux run, includes repeated source frames and still shows stalls. Target laptop results remain unverified.
+
 ### Open work
 
 The seven milestone areas have development builds. Outstanding items include advanced timeline modes, nested sequences, dedicated adjustment and shape tracks, a complete shortcut editor, full-resolution Windows performance acceptance, transparent and range video output, untouched audio passthrough, and broader parity between agents and the UI. The Vercel version is a local browser editing preview, with single-frame output and browser-local project storage. Desktop provides saved projects and video exports. The named third-party clients and the Windows setup have not been run on a Windows PC.

@@ -1,3 +1,4 @@
+import { upcomingVideo } from './sequence'
 import { peaks } from './peaks'
 import { fps, samples, end, type Rate, type Media, type Clip, type Project } from './model'
 import { mixBlocks } from './audioCore'
@@ -11,6 +12,8 @@ type Decoder = {
   video?: HTMLVideoElement
   request?: { f: number; moving: boolean; promise: Promise<HTMLVideoElement>; c: Clip }
   lastSeek: number
+  prepared?: Clip
+  preparing?: Promise<void>
 }
 const open = new Map<string, Decoder>()
 export const waveforms: State['audio'] = {}
@@ -64,27 +67,43 @@ function decoder(c: Clip) {
   return d
 }
 export function leave(active: Clip[], p: Project, f: number) {
-  const upcoming = running
-    ? p.clips
-        .filter(
-          (c) =>
-            !c.title &&
-            c.start > f &&
-            c.start - f <= fps(p.rate) * 0.55 &&
-            files.has(c.media) &&
-            p.media.some((m) => m.id === c.media && m.kind === 'video') &&
-            !p.tracks.some((t) => t.id === c.track && t.muted),
-        )
-        .sort((a, b) => a.start - b.start)
-        .slice(0, 3)
-    : []
-  const clips = active.concat(upcoming)
+  const upcoming = running ? upcomingVideo(p, f).filter((c) => files.has(c.media)) : []
+  const clocks = new Set(active.map(clock))
+  const prepare: Clip[] = []
+  for (const c of upcoming) {
+    const key = clock(c)
+    if (clocks.has(key)) continue
+    clocks.add(key)
+    prepare.push(c)
+  }
   for (const [id, d] of open)
-    if (!clips.some((c) => clock(c) === id && c.media === d.media)) {
+    if (!clocks.has(id)) {
       if (d.video) close(d.video)
       open.delete(id)
     }
-  for (const c of upcoming) if (!active.some((a) => clock(a) === clock(c))) decoder(c).video?.pause()
+  for (const c of prepare) {
+    const d = decoder(c)
+    if (d.prepared === c) continue
+    d.prepared = c
+    // Seek once off the presentation path, including for trimmed or retimed cuts.
+    d.preparing = d.ready
+      .then(async (v) => {
+        if (open.get(clock(c)) !== d || d.prepared !== c || !running) return
+        v.pause()
+        const t = sourceTime(c, p, c.start, v)
+        if (Math.abs(v.currentTime - t) > 0.001) {
+          const ready = wait(v, 'seeked')
+          v.currentTime = t
+          await ready
+        }
+      })
+      .catch(() => {
+        if (d.prepared === c) d.prepared = undefined
+      })
+  }
+}
+function sourceTime(c: Clip, p: Project, f: number, v: HTMLVideoElement) {
+  return clamp((value(c, 'source', f) + 0.15) / fps(p.rate), 0, Math.max(0, v.duration - 0.001))
 }
 function wait(v: HTMLVideoElement, event: string) {
   return new Promise<void>((ok, fail) => {
@@ -92,6 +111,7 @@ function wait(v: HTMLVideoElement, event: string) {
       clearTimeout(timer)
       v.removeEventListener(event, ready)
       v.removeEventListener('error', bad)
+      v.removeEventListener('emptied', bad)
     }
     const ready = () => {
         finish()
@@ -104,6 +124,7 @@ function wait(v: HTMLVideoElement, event: string) {
     const timer = setTimeout(bad, 12000)
     v.addEventListener(event, ready)
     v.addEventListener('error', bad)
+    v.addEventListener('emptied', bad)
   })
 }
 // Keep at most one freshly imported decoder warm for the first paint.
@@ -282,11 +303,18 @@ export function videoAt(c: Clip, p: Project, f: number) {
 async function synchronize(c: Clip, p: Project, f: number) {
   const d = decoder(c),
     v = d.video ?? (await d.ready)
-  const hz = fps(p.rate),
-    t = clamp((value(c, 'source', f) + 0.15) / hz, 0, Math.max(0, v.duration - 0.001))
+  if (d.preparing) {
+    const pending = d.preparing
+    await pending
+    if (d.preparing === pending) {
+      d.preparing = undefined
+      d.prepared = undefined
+    }
+  }
+  const t = sourceTime(c, p, f, v)
   const normal = running && !c.keys?.source?.length
-  const drift = t - v.currentTime,
-    now = performance.now()
+  let drift = t - v.currentTime
+  const now = performance.now()
   if (!normal || (Math.abs(drift) > 0.18 && now - d.lastSeek > 400)) {
     d.lastSeek = normal ? now : -Infinity
     v.pause()
@@ -294,6 +322,7 @@ async function synchronize(c: Clip, p: Project, f: number) {
       const done = wait(v, 'seeked')
       v.currentTime = t
       await done
+      drift = t - v.currentTime
     }
   }
   if (running && normal) {

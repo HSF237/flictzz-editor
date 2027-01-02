@@ -1,4 +1,5 @@
-import { layers, type Project, type Clip } from './model'
+import { visible } from './sequence'
+import { type Project, type Clip } from './model'
 import { interpolate, local, sampleClip, value } from './motion'
 import { glyphs } from './glyphs'
 import { leave, videoAt } from './webMedia'
@@ -15,8 +16,6 @@ async function label(c: Clip, p: Project, f: number) {
   if (settled) labels.set(c, { w: p.width, h: p.height, pixels })
   return pixels
 }
-export const visible = (p: Project, f: number) =>
-  layers(p, f).filter((c) => c.title || p.media.find((m) => m.id === c.media)?.kind !== 'audio')
 // Composite common 2D footage directly from the decoder. Exact grades, masks and
 // 3D animation go through the worker. Moving saturation uses the canvas luma approximation.
 export async function quickView(
