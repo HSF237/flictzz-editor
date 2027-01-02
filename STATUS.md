@@ -69,6 +69,10 @@ The image-only Vite build exercised the shared UI, canvas, playback, split, undo
 - Linux Electron test ran real U2NetP inference on a generated still, applied the matte, used a green screen and placed text behind a subject. Four corners followed a moving rectangle for 18 frames. The final top-left x measured 96.04 px against 96 expected. The test attached the result to another layer.
 - Limits include a 320-square matte, manual model choice, the first-frame drawing thumbnail, one interpolated shape and per-frame brush corrections. Rebuild caches on another machine. Corners can drift with occlusion. Align the overlay start with the tracked in-point and use a project-filling background. Automatic light and blur are approximate. Extended footage, interrupted matte builds and Windows runtime behavior remain unverified.
 
-## In progress
+## Web video
 
-Multi-file browser import, then reference mode and finishing work.
+Multi-file selection and drop support, local browser decoders, shared waveform/beat analysis and audio processing, and automatic batch placement. Local Chromium imported MP4 with AAC, VP9 WebM, PNG and WAV together. The test checked non-silent PCM, playback, red frame 59 and blue frame 60, and undo of the entire batch. Browser codec availability varies. The 256 MiB per-file audio extraction limit and 384 MiB total PCM budget can result in silent video. Web edits are in-memory and the browser saves single frames. Desktop handles video export.
+
+## Milestone 6 · In progress
+
+Reference analysis and comparison are next.

@@ -84,6 +84,7 @@ export class Player {
     }
   }
   stop() {
+    window.studio.playback?.(false)
     this.generation++
     this.playing = false
     for (const n of this.nodes) {
@@ -120,6 +121,7 @@ export class Player {
       start = this.frame,
       hz = fps(p.rate)
     this.playing = true
+    window.studio.playback?.(true)
     this.current = this.mode === 'full' ? 'half' : this.mode
     this.update(this.frame, true, this.current)
     const audio = (this.audio ??= new AudioContext({ sampleRate: 48000 }))

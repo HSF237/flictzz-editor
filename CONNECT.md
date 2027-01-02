@@ -40,7 +40,7 @@ Open **Connect an AI** and copy the generated JSON. In Antigravity MCP configura
 
 ## Live agent in the browser preview
 
-This is an optional, separate server for the Vercel image timeline. It never starts the desktop file tools. It needs a recent Chromium browser on the same computer, Node 24 and the source checkout with dependencies installed. In your MCP client's JSON configuration add a separate entry, using the full path to your checkout and the correct client name (Claude, Antigravity or Codex).
+This is an optional, separate server for the Vercel timeline. It never starts the desktop file tools. It needs a recent Chromium browser on the same computer, Node 24 and the source checkout with dependencies installed. In your MCP client's JSON configuration add a separate entry, using the full path to your checkout and the correct client name (Claude, Antigravity or Codex).
 
 ```json
 {

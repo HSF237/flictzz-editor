@@ -182,7 +182,13 @@ function App({ initial }: { initial: State }) {
     setError('')
     if (req.type === 'import') setBusy(true)
     try {
-      setState(await api.call(req))
+      const next = await api.call(req)
+      setState(next)
+      if (review && ['import', 'new'].includes(req.type) && next.revision !== s.revision) {
+        const first = next.p.clips.find((x) => !p.clips.some((c) => c.id === x.id))
+        select(first ? [first.id] : [])
+        seek(first?.start ?? 0)
+      }
     } catch (e) {
       warn(e)
     } finally {
@@ -236,11 +242,11 @@ function App({ initial }: { initial: State }) {
     edit({ op: 'track', value: { id: uid(), name: 'Video ' + n, muted: false, locked: false } })
   }
   const commands: [string, string, () => void][] = [
-    [review ? 'Reset sample' : 'New project', 'Ctrl+N', () => call({ type: 'new' })],
+    ['New project', 'Ctrl+N', () => call({ type: 'new' })],
     ['Open project', 'Ctrl+O', () => call({ type: 'open' })],
     ['Save project', 'Ctrl+S', () => call({ type: 'save' })],
     ['Save as', 'Ctrl+Shift+S', () => call({ type: 'saveAs' })],
-    [review ? 'Import images' : 'Import media', 'Ctrl+I', () => call({ type: 'import' })],
+    ['Import media', 'Ctrl+I', () => call({ type: 'import' })],
     [review ? 'Save frame' : 'Export H.264', 'Ctrl+E', () => call({ type: 'export' })],
     ['Undo', 'Ctrl+Z', () => call({ type: 'undo', revision })],
     ['Redo', 'Ctrl+Shift+Z', () => call({ type: 'redo', revision })],
@@ -344,7 +350,33 @@ function App({ initial }: { initial: State }) {
     '--c': Math.min(layout[2], innerHeight - 430) + 'px',
   } as CSSProperties
   return (
-    <main style={style}>
+    <main
+      style={style}
+      onDragOver={(e) => {
+        if (review && e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDropCapture={async (e) => {
+        if (!api.drop || !e.dataTransfer.files.length) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (busy) return
+        setBusy(true)
+        setError('')
+        try {
+          const next = await api.drop([...e.dataTransfer.files])
+          setState(next)
+          const first = next.p.clips.find((x) => !p.clips.some((c) => c.id === x.id))
+          if (first) {
+            select([first.id])
+            seek(first.start)
+          }
+        } catch (e) {
+          warn(e)
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
       <header>
         <div className="brand">
           <svg width="33" height="28" viewBox="0 0 36 30">
@@ -353,7 +385,7 @@ function App({ initial }: { initial: State }) {
           FLICTZZ
         </div>
         <i />
-        <Btn label={review ? 'Reset sample' : 'New project'} on={() => call({ type: 'new' })}>
+        <Btn label={'New project'} on={() => call({ type: 'new' })}>
           <FilePlus2 />
         </Btn>
         {!review && (
@@ -438,7 +470,7 @@ function App({ initial }: { initial: State }) {
               />
             </label>
             <Btn
-              label={review ? 'Import images' : 'Import media'}
+              label={'Import media'}
               on={() => call({ type: 'import' })}
               disabled={busy}
               styleName="outline"
@@ -485,7 +517,10 @@ function App({ initial }: { initial: State }) {
                         {ok ? timecode(m.frames, p.rate).slice(3) : lost ? 'Missing' : 'Proxy'}
                       </small>
                     </div>
-                    <span>{m.name}</span>
+                    <span>
+                      {m.name}
+                      {review && m.kind === 'video' && !m.audio ? ' · No audio' : ''}
+                    </span>
                     {lost ? (
                       <button onClick={() => call({ type: 'relink', id: m.id })}>Relink</button>
                     ) : (
@@ -500,7 +535,13 @@ function App({ initial }: { initial: State }) {
             </div>
           )}
           <div className="hint">
-            {p.media.length ? 'Double-click to append to a track' : 'Local media only'}
+            {review
+              ? busy
+                ? 'Reading local files…'
+                : 'Drop videos, audio or images here'
+              : p.media.length
+                ? 'Double-click to append to a track'
+                : 'Local media only'}
           </div>
         </aside>
         {divider(0)}
@@ -869,7 +910,7 @@ function App({ initial }: { initial: State }) {
         </button>
         <span>
           {review
-            ? 'Browser preview · Sample & images only · Changes last until reload'
+            ? 'Local media · Reload clears this edit'
             : s.recovered
               ? 'Recovered session · Save to keep changes'
               : s.dirty
@@ -1095,9 +1136,8 @@ function App({ initial }: { initial: State }) {
               )}
               {modal === 'Browser preview' && (
                 <p>
-                  Try the timeline, transform controls, motion graph and still export here. Use the
-                  Windows desktop build for video, audio, MCP and project files. No uploads. Reloading
-                  clears edits.
+                  Import multiple videos, sound files and images. Browser codecs vary. Use desktop for
+                  video export and project files. Reloading clears this edit.
                 </p>
               )}
               {modal === 'Layout saved' && <p>Panel sizes will be restored at launch.</p>}

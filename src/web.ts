@@ -1,5 +1,6 @@
+import { dynamicIds, playback, ingest, waveforms, shot, leave, sound } from './webMedia'
 import { z } from 'zod'
-import { command } from './model'
+import { end, command, type Command } from './model'
 import { Editor, fresh, layers, place, samples, type Media, type Clip } from './model'
 import { preset } from './motion'
 import type { Bridge, State } from './shared'
@@ -236,9 +237,9 @@ const state = (): State => ({
   dirty: !!editor.revision,
   recovered: false,
   missing: [],
-  ready: [...images.keys()],
+  ready: [...images.keys(), ...dynamicIds()],
   thumbs,
-  audio: {},
+  audio: waveforms,
   versions: [],
 })
 const save = (url: string, name: string) => {
@@ -247,26 +248,72 @@ const save = (url: string, name: string) => {
   a.href = url
   a.click()
 }
-async function imported() {
+async function imported(dropped?: File[]) {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
-  input.accept = 'image/png,image/jpeg,image/webp'
-  const files = await new Promise<File[]>((ok) => {
-    input.onchange = () => ok(Array.from(input.files ?? []))
-    input.oncancel = () => ok([])
-    input.click()
-  })
+  input.accept = 'video/*,audio/*,image/png,image/jpeg,image/webp,.mov,.mkv,.m4v'
+  const files =
+    dropped ??
+    (await new Promise<File[]>((ok) => {
+      input.onchange = () => ok(Array.from(input.files ?? []))
+      input.oncancel = () => ok([])
+      input.click()
+    }))
+  if (!files.length) return
+  const items: Media[] = [],
+    bad: string[] = [],
+    rev = editor.revision
+  const old = editor.project
   for (const file of files) {
-    const bmp = await createImageBitmap(file),
-      canvas = document.createElement('canvas'),
-      s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
-    canvas.width = bmp.width * s
-    canvas.height = bmp.height * s
-    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-    bmp.close()
-    editor.edit([{ op: 'import', value: register(canvas, file.name) }])
+    try {
+      if (!file.type.startsWith('image/')) {
+        items.push(await ingest(file, old.rate, thumbs))
+        continue
+      }
+
+      const bmp = await createImageBitmap(file),
+        canvas = document.createElement('canvas'),
+        s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height))
+      canvas.width = bmp.width * s
+      canvas.height = bmp.height * s
+      canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+      bmp.close()
+      items.push(register(canvas, file.name))
+    } catch {
+      bad.push(file.name)
+    }
   }
+  if (!items.length)
+    throw Error('No readable media. Use MP4, WebM, WAV, PNG or JPEG supported by this browser.')
+  editor.guard(rev)
+  const empty = old === p || (old.media.every((m) => m.id.startsWith('demo')) && rev === 0)
+  const base = empty
+    ? { ...fresh('New edit'), width: old.width, height: old.height, rate: old.rate }
+    : old
+  const target = (audio: boolean) =>
+    base.tracks.find((t) => !t.locked && t.name.startsWith('Audio') === audio) ??
+    base.tracks.find((t) => !t.locked)
+  const commands: Command[] = []
+  const last = new Map(
+    base.tracks.map((t) => [t.id, Math.max(0, ...base.clips.filter((c) => c.track === t.id).map(end))]),
+  )
+  for (const m of items) {
+    commands.push({ op: 'import', value: m })
+    const t = target(m.kind === 'audio')
+    if (!t) continue
+    const clip = place(m, t.id, last.get(t.id)!)
+    commands.push({ op: 'add', value: clip })
+    last.set(t.id, end(clip))
+  }
+  const draft = new Editor(base)
+  for (let i = 0; i < commands.length; i += 500) draft.edit(commands.slice(i, i + 500))
+  editor.restore(draft.project, 'You', '', 'Import ' + items.length + ' files')
+  refresh(state())
+  if (bad.length)
+    throw Error(
+      'Imported ' + items.length + ' files. This browser could not load ' + bad.slice(0, 4).join(', '),
+    )
 }
 function read(c: Clip) {
   if (c.title)
@@ -287,6 +334,11 @@ function read(c: Clip) {
   }
 }
 const bridge: Bridge = {
+  playback,
+  drop: async (files) => {
+    await imported(files)
+    return state()
+  },
   async call(r) {
     switch (r.type) {
       case 'edit':
@@ -297,7 +349,7 @@ const bridge: Bridge = {
         editor.travel(r.type, r.revision, 'You', '', false, false)
         break
       case 'new':
-        editor.restore(p, 'You', '', 'Reset demo')
+        editor.restore(fresh('New edit'), 'You', '', 'New project')
         break
       case 'import':
         await imported()
@@ -323,19 +375,23 @@ const bridge: Bridge = {
     editor.guard(rev)
     const p = editor.project,
       ratio = mode === 'full' ? 1 : mode === 'half' ? 2 : 4
+    const clips = layers(p, f).filter(
+      (c) => c.title || p.media.find((m) => m.id === c.media)?.kind !== 'audio',
+    )
+    leave(clips)
     return {
       width: Math.ceil(p.width / ratio),
       height: Math.ceil(p.height / ratio),
       frame: f,
       ratio,
-      layers: layers(p, f).map(read),
+      layers: await Promise.all(
+        clips.map((c) => (c.title || images.has(c.media) ? read(c) : shot(c, p, f, ratio))),
+      ),
     }
   },
   async mix(rev, f, count) {
     editor.guard(rev)
-    return new Float32Array(
-      (samples(editor.project.rate, f + count) - samples(editor.project.rate, f)) * 2,
-    )
+    return sound(editor.project, f, count)
   },
 }
 window.studio = bridge

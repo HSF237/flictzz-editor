@@ -79,6 +79,8 @@ export type Request =
   | { type: 'cancel' | 'retry' | 'relink' | 'restore'; id: string }
   | { type: 'import' | 'save' | 'new' | 'open' | 'export' | 'state' | 'saveAs' }
 export interface Bridge {
+  playback?: (playing: boolean) => void
+  drop?: (files: File[]) => Promise<State>
   agent?: { name: string; edit: boolean; stop: () => void }
   pair?: (settings: unknown, failed: (s: string) => void) => Promise<void>
   call: (req: Request) => Promise<State>

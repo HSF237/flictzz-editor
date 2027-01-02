@@ -28,7 +28,9 @@ See PLAN.md, STATUS.md, DECISIONS.md and LICENSES.md for scope, measurements, tr
 
 ## Browser preview
 
-Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This image-only preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Import images, edit the clips, preview motion and download individual PNG frames. Edits last until reload. Use desktop for project files, codecs, audio, MCP and video export.
+Run `npm run build:review` and serve `dist` over localhost or HTTPS. Vercel uses the same target. This preview uses the real command model, timeline, graph, playback clock and WebGL renderer. The 12-second After Hours sample is drawn in the browser. Select several videos, audio tracks and images together or drop them into the editor. Your first import replaces an untouched sample in one undoable step. Later groups append in selection order. Audio-only items go on their own track. Press Ctrl+Z to undo an entire batch. Download PNG frames with Save frame. Edits last until reload. Use desktop for project files, unsupported codecs, full agent access and video export.
+
+Browser playback uses native decoders. H.264/AAC MP4 and VP9 WebM are good starting formats. Sound extraction depends on browser support. Files above 256 MiB and tracks exceeding a 384 MiB decoded audio budget may play silently. Look for the No audio label. The desktop version uses FFmpeg. No media is uploaded.
 
 ## Titles and looks
 

@@ -318,7 +318,7 @@ export function MotionPanel({ c, s, f, seek, patch, edit, call, warn, snap }: Pr
                 Reset timing
               </button>
             </div>
-            {m.kind === 'video' && (
+            {import.meta.env.MODE !== 'review' && m.kind === 'video' && (
               <button
                 className="outline"
                 onClick={() => {

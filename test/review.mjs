@@ -93,6 +93,74 @@ try {
   } finally {
     await agent.close()
   }
+  await w.keyboard.press('Escape')
+  await w.getByRole('button', { name: 'New project', exact: true }).click()
+  const { gen } = await import('./desktop.mjs')
+  const media = process.cwd() + '/work/'
+  gen(
+    '-f',
+    'lavfi',
+    '-i',
+    'color=red:s=160x90:r=30:d=1',
+    '-f',
+    'lavfi',
+    '-i',
+    'aevalsrc=if(lt(mod(t\\,0.5)\\,0.025)\\,0.6\\,0):s=48000:d=1',
+    '-c:v',
+    'libx264',
+    '-c:a',
+    'aac',
+    media + 'Red.mp4',
+  )
+  gen('-f', 'lavfi', '-i', 'color=blue:s=160x90:r=30:d=1', '-c:v', 'libvpx-vp9', media + 'Blue.webm')
+  gen('-f', 'lavfi', '-i', 'color=yellow:s=160x90', '-frames:v', '1', media + 'Still.png')
+  gen('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '2', media + 'Silence.wav')
+  const chooser = w.waitForEvent('filechooser')
+  await w.getByRole('button', { name: 'Import media', exact: true }).click()
+  const picker = await chooser
+  assert.ok(picker.isMultiple())
+  await picker.setFiles(['Red.mp4', 'Blue.webm', 'Still.png', 'Silence.wav'].map((x) => media + x))
+  await w.waitForFunction(() => document.querySelectorAll('.asset').length === 4, null, {
+    timeout: 30000,
+  })
+  const initial = await w.evaluate(() => window.studio.call({ type: 'state' }))
+  console.log(
+    'Browser clips',
+    initial.p.media.map((x) => [x.name, x.frames, x.audio]),
+  )
+  assert.equal(initial.p.clips.length, 4)
+  assert.ok(initial.p.media[0].audio)
+  assert.ok(
+    await w.evaluate(
+      async (rev) => (await window.studio.mix(rev, 0, 60)).some((v) => Math.abs(v) > 0.15),
+      initial.revision,
+    ),
+  )
+  await w.keyboard.press('Space')
+  await w.waitForFunction(() => +document.querySelector('.frame').value > 60)
+  await w.keyboard.press('Space')
+  const frame = w.getByLabel('Frame', { exact: true })
+  for (const [f, channel] of [
+    [59, 0],
+    [60, 2],
+  ]) {
+    await frame.fill(String(f))
+    await w.keyboard.press('Enter')
+    await w.waitForSelector('canvas[data-frame="' + f + '"]')
+    const pixel = await w.evaluate(() => {
+      const c = document.createElement('canvas'),
+        g = c.getContext('2d')
+      g.drawImage(document.querySelector('.screen canvas'), 0, 0, 100, 100)
+      return [...g.getImageData(50, 50, 1, 1).data]
+    })
+    console.log('Video frame', f, pixel)
+    assert.ok(pixel[channel] > 200)
+  }
+  await w.screenshot({ path: 'work/Videos.png' })
+  assert.equal(await w.locator('[role=alert]').count(), 0)
+  await w.getByRole('button', { name: 'Undo', exact: true }).click()
+  await w.waitForFunction(() => !document.querySelectorAll('.asset').length)
+  console.log('Multiple video import, sound, cut and batch undo passed')
 } finally {
   await b.close()
 }
